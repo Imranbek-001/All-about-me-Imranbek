@@ -1,0 +1,2166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Imranbek Shakhabiddinov</title>
+<meta name="claude:search" content="A cozy, space-themed student portfolio website. The home screen shows a big glowing name over the Milky Way with a Start the journey button, ringed by ten realistic galaxies. Each one flies to a ray-traced black hole, then a star system where a planet orbits its own living star: a spotted Sun throwing flares, a breathing orange giant, a binary pair, a pulsar sweeping its beams. Pressing the planet zooms in to a frosted-glass panel with photos, a training video and a self-scrolling research draft. Also called a personal website or college portfolio.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Manrope:wght@400;600;700&family=Instrument+Serif:ital@1&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#f2f4fa;--mute:#b9c0d6;--acc:#ffb38a;
+  --glass:radial-gradient(120% 90% at 20% -30%,rgba(255,255,255,.26),rgba(255,255,255,.07) 52%,rgba(255,255,255,0) 56%),linear-gradient(160deg,rgba(255,255,255,.14),rgba(255,255,255,.04) 45%,rgba(255,255,255,.1));
+  --glass-edge:inset 1px 1px 0 rgba(255,255,255,.5),inset -1px -1px 0 rgba(255,255,255,.16),inset 0 0 0 1px rgba(255,255,255,.08),inset 0 10px 18px -12px rgba(255,255,255,.4)}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:#020308;color:var(--ink);font:16px/1.55 Manrope,system-ui,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit}
+a{color:inherit}
+#gl,#fx{position:fixed;inset:0;width:100%;height:100%;display:block}
+#fx{z-index:1;pointer-events:none}
+#hit{position:fixed;inset:0;z-index:2;touch-action:none}
+.scrim{position:fixed;inset:0;z-index:2;pointer-events:none;opacity:0;transition:opacity .8s;background:linear-gradient(90deg,rgba(2,3,8,.8),rgba(2,3,8,.4) 30%,rgba(2,3,8,0) 46%)}
+body[data-mode=bh] .scrim,body[data-mode=pl]:not(.open) .scrim{opacity:1}
+
+/* which parts show in which view: map, bh (black hole) or pl (planet) */
+[data-in]{transition:opacity .6s,visibility 0s}
+body[data-mode=map] [data-in]:not([data-in~=map]),
+body[data-mode=bh] [data-in]:not([data-in~=bh]),
+body[data-mode=pl] [data-in]:not([data-in~=pl]),
+body.busy [data-in]:not([data-in~=busy]),
+body:not(.shown) .panel,body.open .cap,body.open .press,body.cz .cap,body.cz .press{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .35s,visibility 0s .35s}
+
+/* home: glowing name */
+.home{position:fixed;inset:0;z-index:3;display:grid;place-items:center;pointer-events:none;text-align:center;padding:0 16px}
+.home .nm{max-width:100%;transition:opacity .7s,transform 1s cubic-bezier(.2,.7,.2,1)}
+.home.away .nm{opacity:0;transform:scale(1.12)}
+.home .hey{margin:0 0 6px;font:italic 400 clamp(24px,2.8vw,38px)/1 "Instrument Serif",Georgia,serif;color:#e3e8ff;text-shadow:0 2px 14px rgba(0,0,0,.8);animation:rise 1.4s cubic-bezier(.2,.7,.2,1) both}
+.home h1{margin:0;line-height:1;font-weight:400}
+.home .first{display:block;padding:0 .04em .06em;font:800 clamp(52px,8.2vw,124px)/.95 Syne,Manrope,sans-serif;letter-spacing:-.02em;color:transparent;
+  background:linear-gradient(100deg,transparent 42%,rgba(255,255,255,.95) 50%,transparent 58%) 130% 0/300% 100% no-repeat,linear-gradient(180deg,#fff 12%,#e4eaff 52%,#a8b9ff 100%);
+  -webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 0 26px rgba(120,150,255,.38));
+  animation:track 1.9s .1s cubic-bezier(.2,.7,.2,1) both,sheen 8s 2.4s ease-in-out infinite}
+.home .last{display:flex;align-items:center;justify-content:center;gap:.9em;margin-top:clamp(10px,1.4vw,18px);font:700 clamp(13px,1.8vw,23px)/1 Manrope,sans-serif;letter-spacing:.42em;text-indent:.42em;text-transform:uppercase;color:#d3daf3;text-shadow:0 1px 10px rgba(0,0,0,.8);animation:rise 1.6s .45s cubic-bezier(.2,.7,.2,1) both}
+.home .last::before,.home .last::after{content:"";width:clamp(22px,4vw,64px);height:1px;background:linear-gradient(90deg,transparent,rgba(211,218,243,.8))}
+.home .last::after{transform:scaleX(-1)}
+.home p.sub{margin:clamp(16px,2vw,24px) 0 0;color:#dbe0ee;font-size:16px;text-shadow:0 1px 8px #000;animation:rise 1.6s .6s cubic-bezier(.2,.7,.2,1) both}
+.home .nw{white-space:nowrap}
+.home p.hint{margin:14px 0 0;color:var(--mute);font-size:14px;text-shadow:0 1px 8px #000;animation:rise 1.6s .85s cubic-bezier(.2,.7,.2,1) both}
+.start{position:relative;display:inline-flex;align-items:center;gap:12px;margin-top:26px;min-height:58px;padding:0 30px;border:0;border-radius:999px;pointer-events:auto;cursor:pointer;color:#fff;font-weight:700;font-size:17px;isolation:isolate;
+  background:var(--glass);-webkit-backdrop-filter:blur(18px) saturate(170%);backdrop-filter:blur(18px) saturate(170%);box-shadow:var(--glass-edge),0 0 0 1px rgba(255,255,255,.18),0 10px 40px -10px rgba(120,150,255,.6);
+  transition:transform .5s cubic-bezier(.2,.8,.2,1),box-shadow .5s;animation:rise 1.6s .75s cubic-bezier(.2,.7,.2,1) both}
+.start::before{content:"";position:absolute;inset:-2px;border-radius:inherit;padding:2px;background:conic-gradient(from var(--a),transparent 0 62%,#9fb4ff 80%,#fff 86%,transparent 94%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);animation:spin 4s linear infinite;pointer-events:none}
+.start b{font-size:20px;transition:transform .45s cubic-bezier(.2,.8,.2,1)}
+.start:hover,.start:focus-visible{transform:scale(1.06);box-shadow:var(--glass-edge),0 0 0 1px rgba(255,255,255,.5),0 10px 50px -6px rgba(140,165,255,.85)}
+.start:hover b,.start:focus-visible b{transform:translateX(6px)}
+.start:hover::before{animation-duration:1.2s}
+.home.away .start{pointer-events:none}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}}
+@keyframes track{from{opacity:0;letter-spacing:.3em;filter:blur(14px) drop-shadow(0 0 26px rgba(120,150,255,0))}to{opacity:1;letter-spacing:-.02em;filter:blur(0) drop-shadow(0 0 26px rgba(120,150,255,.38))}}
+@keyframes sheen{0%{background-position:130% 0,0 0}35%,100%{background-position:-30% 0,0 0}}
+@media(max-aspect-ratio:3/4) and (max-height:720px){.start{margin-top:16px;min-height:52px}.home p.sub{margin-top:12px}.home p.hint{margin-top:10px}}
+@media(max-aspect-ratio:3/4){.home .first{font-size:clamp(36px,11.2vw,92px)}.home .last{letter-spacing:.3em;text-indent:.3em}.home p.sub{font-size:15px}}
+
+/* galaxy buttons on the map */
+#gals{position:fixed;inset:0;z-index:4;pointer-events:none}
+.gx{position:absolute;left:0;top:0;border:0;border-radius:50%;background:transparent;padding:0;cursor:pointer;pointer-events:auto;min-width:44px;min-height:44px}
+.gx span{position:absolute;left:50%;top:100%;transform:translateX(-50%);margin-top:2px;white-space:nowrap;text-align:center;font-size:13px;line-height:1.3;color:var(--mute);text-shadow:0 1px 8px #000,0 0 2px #000;transition:color .3s}
+.gx b{display:block;font:700 15px Syne,Manrope,sans-serif;color:var(--ink)}
+.gx:hover span,.gx:focus-visible span{color:#fff}
+#gals.fly .gx span{opacity:0;transition:opacity .25s}
+#gals.fly{pointer-events:none}
+.gx:focus-visible{outline:2px solid #fff;outline-offset:4px}
+
+/* shared header */
+.chead{position:fixed;inset:0 0 auto;z-index:6;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px max(4vw,16px)}
+.count{font-size:14px;font-weight:600;color:var(--mute);white-space:nowrap}
+.nb{min-height:48px;min-width:48px;padding:0 20px;border-radius:999px;border:0;background:var(--glass);-webkit-backdrop-filter:blur(16px) saturate(170%);backdrop-filter:blur(16px) saturate(170%);box-shadow:var(--glass-edge),0 0 0 1px rgba(255,255,255,.16),0 8px 24px -12px rgba(0,0,0,.6);font-weight:700;cursor:pointer;white-space:nowrap;transition:background .3s,box-shadow .3s}
+.nb:hover:not(:disabled):not(.go){background:rgba(255,255,255,.16)}
+.nb.sm{min-height:44px;padding:0 16px;font-size:15px}
+.nb:disabled{opacity:.35;cursor:default}
+.nb.go{background:var(--ink);color:#05060c;box-shadow:0 8px 30px -10px rgba(255,255,255,.4);transition:background .3s}
+.nb.go:hover{background:var(--acc)}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+
+/* black hole view */
+.intro{position:fixed;z-index:4;left:max(5vw,20px);top:50%;transform:translateY(-50%);width:min(430px,31vw)}
+.tag{font-weight:700;color:var(--acc);margin:0 0 10px}
+.intro h2{font:700 clamp(40px,4.8vw,64px)/1.02 Syne,Manrope,sans-serif;margin:0 0 16px}
+.bhl{margin:0 0 16px;color:var(--mute)}
+.bhl b{color:var(--ink)}
+.sum{margin:0;font-size:18px;line-height:1.55;color:#e4e8f4}
+body[data-mode=bh]:not(.busy) .intro>*{animation:rise .9s cubic-bezier(.2,.7,.2,1) both}
+body[data-mode=bh]:not(.busy) .intro>:nth-child(2){animation-delay:.07s}
+body[data-mode=bh]:not(.busy) .intro>:nth-child(3){animation-delay:.14s}
+body[data-mode=bh]:not(.busy) .intro>:nth-child(4){animation-delay:.21s}
+.hud{position:fixed;z-index:3;left:0;top:0;transform:translate(-50%,-100%);text-align:center;font-size:13px;color:var(--mute);pointer-events:none;white-space:nowrap;text-shadow:0 1px 6px #000}
+.hud.cramp{display:none}
+.hud b{display:block;font:700 16px Syne,Manrope,sans-serif;color:var(--ink)}
+.hud::after{content:"";display:block;width:1px;height:22px;margin:6px auto 0;background:linear-gradient(rgba(255,255,255,.55),rgba(255,255,255,0))}
+
+/* explore more */
+@property --a{syntax:"<angle>";inherits:false;initial-value:0deg}
+.xw{position:fixed;z-index:5;right:max(4vw,20px);top:50%;transform:translateY(-50%)}
+.explore{position:relative;display:flex;align-items:center;gap:14px;min-height:60px;padding:0 28px 0 18px;border:0;border-radius:999px;background:rgba(10,12,26,.5);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#fff;font-weight:700;font-size:17px;cursor:pointer;isolation:isolate;box-shadow:0 0 0 1px rgba(255,255,255,.22),0 0 30px -8px var(--acc);transition:transform .5s cubic-bezier(.2,.8,.2,1),box-shadow .5s,background .4s}
+.explore::before{content:"";position:absolute;inset:-2px;border-radius:inherit;padding:2px;background:conic-gradient(from var(--a),transparent 0 60%,var(--acc) 80%,#fff 86%,transparent 94%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);animation:spin 3.6s linear infinite;pointer-events:none}
+.explore::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;animation:ping 2.8s ease-out infinite}
+.explore b{font-size:20px;transition:transform .45s cubic-bezier(.2,.8,.2,1)}
+.orb{position:relative;width:26px;height:26px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff,var(--acc) 42%,#120a06 100%);box-shadow:0 0 14px var(--acc)}
+.orb::after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 6px #fff;animation:orbit 2.4s linear infinite}
+.explore:hover,.explore:focus-visible{transform:scale(1.07);background:rgba(18,20,40,.72);box-shadow:0 0 0 1px rgba(255,255,255,.55),0 0 50px -2px var(--acc)}
+.explore:hover::before,.explore:focus-visible::before{animation-duration:1s}
+.explore:hover b,.explore:focus-visible b{transform:translateX(7px)}
+.explore:hover .orb::after{animation-duration:.7s}
+@keyframes spin{to{--a:360deg}}
+@keyframes orbit{from{transform:rotate(0) translateX(19px)}to{transform:rotate(360deg) translateX(19px)}}
+@keyframes ping{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--acc) 50%,transparent)}100%{box-shadow:0 0 0 20px transparent}}
+
+.route{position:fixed;z-index:5;inset:auto 0 0;display:flex;align-items:center;gap:14px;padding:14px max(4vw,16px) max(16px,env(safe-area-inset-bottom))}
+#dots{flex:1;list-style:none;margin:0;padding:0;display:flex;justify-content:space-between;position:relative}
+#dots::before{content:"";position:absolute;left:22px;right:22px;top:21px;height:1px;background:rgba(255,255,255,.2)}
+#dots button{position:relative;background:none;border:0;min-height:44px;min-width:44px;padding:0 4px;cursor:pointer;display:flex;flex-direction:column;align-items:center;color:var(--mute);font-size:13px;font-weight:600}
+#dots i{display:block;width:9px;height:9px;margin-top:17px;border-radius:50%;background:#59607a;transition:transform .3s,background .3s}
+#dots span{margin-top:6px;white-space:nowrap}
+#dots .seen i{background:#c9cfe0}
+#dots [aria-current] i{background:var(--acc);transform:scale(1.7)}
+#dots [aria-current]{color:var(--ink)}
+
+/* planet view: first the star system, then the close-up */
+.cap{position:fixed;z-index:4;left:max(5vw,20px);top:50%;transform:translateY(-50%);width:min(400px,30vw);pointer-events:none}
+.cap small{display:block;font-size:14px;font-weight:700;color:var(--acc)}
+.cap b{display:block;margin:6px 0 14px;font:700 clamp(38px,4.4vw,60px)/1.02 Syne,Manrope,sans-serif}
+.cap p{margin:0 0 12px;font-size:17px;line-height:1.55;color:#e4e8f4;text-shadow:0 1px 8px #000}
+.cap .why{color:var(--mute);font-style:italic;font-size:15px}
+.cap .orb2{display:flex;gap:10px;align-items:flex-start;margin-top:16px;padding:11px 14px;border-radius:16px;font-size:14px;line-height:1.45;color:#dfe4f2;text-shadow:none;background:var(--glass);-webkit-backdrop-filter:blur(14px) saturate(160%);backdrop-filter:blur(14px) saturate(160%);box-shadow:var(--glass-edge),0 0 0 1px rgba(255,255,255,.12)}
+.cap .orb2 i{flex:none;width:12px;height:12px;margin-top:4px;border-radius:50%;background:radial-gradient(circle at 40% 40%,#fff,var(--acc) 55%,transparent 72%);box-shadow:0 0 12px var(--acc)}
+.cap .orb2 b{display:inline;margin:0;font:700 14px Manrope,sans-serif;color:#fff}
+body[data-mode=pl]:not(.busy):not(.open):not(.cz) .cap>*{animation:rise .9s cubic-bezier(.2,.7,.2,1) both}
+body[data-mode=pl]:not(.busy):not(.open):not(.cz) .cap>:nth-child(2){animation-delay:.07s}
+body[data-mode=pl]:not(.busy):not(.open):not(.cz) .cap>:nth-child(3){animation-delay:.14s}
+body[data-mode=pl]:not(.busy):not(.open):not(.cz) .cap>:nth-child(4){animation-delay:.21s}
+.press{position:fixed;z-index:4;left:0;top:0;display:flex;align-items:center;gap:10px;min-height:44px;padding:0 17px 0 14px;border-radius:999px;border:0;background:var(--glass);-webkit-backdrop-filter:blur(14px) saturate(170%);backdrop-filter:blur(14px) saturate(170%);box-shadow:var(--glass-edge),0 0 0 1px rgba(255,255,255,.16);color:#eef1f8;font-size:14px;font-weight:700;white-space:nowrap;cursor:pointer;will-change:transform}
+.press i{width:9px;height:9px;border-radius:50%;background:var(--acc);box-shadow:0 0 10px var(--acc);animation:beat 1.8s ease-in-out infinite}
+.press:hover,.press:focus-visible,.press.hot{background:var(--acc);color:#07080f;border-color:transparent}
+.press:hover i,.press:focus-visible i,.press.hot i{background:#07080f;box-shadow:none}
+@keyframes beat{50%{transform:scale(.5);opacity:.55}}
+.load{position:fixed;z-index:4;left:50%;bottom:92px;transform:translateX(-50%);margin:0;font-size:14px;color:var(--mute);white-space:nowrap}
+.load:empty{display:none}
+
+.panel{position:fixed;z-index:5;top:50%;left:50vw;width:min(600px,46vw);max-height:calc(100% - 176px);transform:translateY(-50%);overflow-y:auto;padding:28px 30px 24px;border-radius:28px;scrollbar-width:thin;outline:none;
+  /* glass: a light that follows the pointer, a glossy reflection across the top, a faint frosted body you can see through */
+  background:radial-gradient(380px circle at var(--gx,18%) var(--gy,-8%),rgba(255,255,255,.16),rgba(255,255,255,0) 70%),
+    radial-gradient(150% 62% at 12% -18%,rgba(255,255,255,.22),rgba(255,255,255,.07) 50%,rgba(255,255,255,0) 54%),
+    linear-gradient(160deg,rgba(255,255,255,.12),rgba(255,255,255,.03) 46%,rgba(255,255,255,.08)),rgba(16,18,36,.16);
+  -webkit-backdrop-filter:blur(14px) saturate(200%) brightness(1.12);backdrop-filter:blur(14px) saturate(200%) brightness(1.12);
+  box-shadow:inset 1.5px 1.5px 0 rgba(255,255,255,.55),inset -1px -1px 0 rgba(255,255,255,.2),inset 0 0 0 1px rgba(255,255,255,.1),
+    inset 0 26px 40px -30px rgba(255,255,255,.45),inset 0 -30px 50px -40px rgba(255,255,255,.18),inset 0 0 50px rgba(255,255,255,.04),0 30px 80px -24px rgba(0,0,0,.6)}
+.panel p,.panel h2,.panel .tag,.stats dd{text-shadow:0 1px 10px rgba(0,0,0,.55)}
+.x{position:absolute;z-index:2;right:12px;top:12px;width:44px;height:44px;border-radius:50%;border:0;background:var(--glass);box-shadow:var(--glass-edge),0 0 0 1px rgba(255,255,255,.16);font-size:22px;line-height:1;cursor:pointer}
+.x:hover{background:rgba(255,255,255,.18)}
+.ch{display:none}
+.ch.on{display:block}
+body.shown .ch.on>*{animation:rise .8s cubic-bezier(.2,.7,.2,1) both}
+body.shown .ch.on>:nth-child(2){animation-delay:.06s}
+body.shown .ch.on>:nth-child(3){animation-delay:.12s}
+body.shown .ch.on>:nth-child(4){animation-delay:.18s}
+body.shown .ch.on>:nth-child(5){animation-delay:.24s}
+body.shown .ch.on>:nth-child(n+6){animation-delay:.3s}
+.ch h2{font:700 clamp(34px,3.4vw,46px)/1.04 Syne,Manrope,sans-serif;margin:0 0 16px;padding-right:48px}
+.ch p{margin:0 0 14px;color:#e2e6f2}
+.ch .tag{color:var(--acc)}
+.ch .cite{font-size:14px;color:var(--mute);font-style:italic}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:12px;margin:20px 0 0}
+.stats>div{padding:14px 16px;border-radius:18px;background:var(--glass);box-shadow:var(--glass-edge)}
+.stats dt{font:700 clamp(26px,2.6vw,34px)/1 Syne,Manrope,sans-serif}
+.stats dd{margin:7px 0 0;font-size:13px;line-height:1.4;color:var(--mute)}
+.cta{margin-top:22px;min-height:48px;padding:0 24px;border-radius:999px;border:0;background:var(--acc);color:#07080f;font-weight:700;font-size:16px;cursor:pointer}
+.credit2{margin:22px 0 0;font-size:13px;color:var(--mute)}
+
+/* photos, video and the paper inside the panel */
+.media{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start;margin:24px 0 2px}
+.media figure{margin:0}
+.media figcaption{margin-top:8px;font-size:13px;line-height:1.4;color:var(--mute)}
+.media.one{display:block;position:relative}
+.media.one .ph{aspect-ratio:4/3;border-radius:20px}
+.media.one figcaption{position:absolute;left:12px;bottom:12px;max-width:calc(100% - 24px);margin:0;padding:8px 14px;border-radius:14px;color:#f2f4fa;font-size:14px;pointer-events:none;background:rgba(14,16,30,.35);-webkit-backdrop-filter:blur(14px) saturate(170%);backdrop-filter:blur(14px) saturate(170%);box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 0 0 1px rgba(255,255,255,.12)}
+.ph{display:block;width:100%;padding:0;border:0;border-radius:16px;overflow:hidden;background:#0c0f1c;cursor:zoom-in;aspect-ratio:3/4;box-shadow:0 0 0 1px rgba(255,255,255,.1)}
+.ph img{display:block;width:100%;height:100%;object-fit:cover;transition:transform .7s cubic-bezier(.2,.7,.2,1)}
+.ph:hover img,.ph:focus-visible img{transform:scale(1.05)}
+.vid video{cursor:pointer;display:block;width:100%;aspect-ratio:1;border-radius:50%;object-fit:cover;background:#0c0f1c;box-shadow:0 0 0 1px rgba(255,255,255,.16),0 0 46px -12px var(--acc)}
+.paper{margin:6px 0 20px;border-radius:20px;overflow:hidden;background:rgba(255,255,255,.06);box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 0 0 1px rgba(255,255,255,.12),0 18px 40px -20px #000}
+.paper .bar{display:flex;align-items:center;gap:10px;padding:9px 14px;font-size:13px;color:var(--mute);border-bottom:1px solid rgba(255,255,255,.1)}
+.paper .bar span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wip{flex:none;padding:3px 10px;border-radius:999px;background:color-mix(in srgb,var(--acc) 20%,transparent);color:var(--acc);font-weight:700}
+.sheet{height:min(340px,42vh);overflow-y:auto;padding:14px;display:grid;gap:14px;align-content:start;background:rgba(40,44,58,.75);scrollbar-width:thin;overscroll-behavior:contain;outline:none}
+.sheet img{display:block;width:100%;height:auto;border-radius:3px;box-shadow:0 3px 12px rgba(0,0,0,.45)}
+.sheet:focus-visible{box-shadow:inset 0 0 0 2px var(--acc)}
+.lb{padding:0;border:0;background:transparent;max-width:none;max-height:none;overflow:visible}
+.lb::backdrop{background:rgba(2,3,8,.88)}
+.lb img{display:block;max-width:min(92vw,720px);max-height:88vh;border-radius:14px}
+.lb .x{right:10px;top:10px;background:rgba(6,8,18,.7);color:#fff}
+.pnav{position:fixed;z-index:5;inset:auto 0 0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px max(4vw,16px) max(16px,env(safe-area-inset-bottom))}
+.pnav .hint{margin:0;font-size:14px;color:var(--mute);text-align:center}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* without WebGL: a simpler painted version */
+.bh2d,.pl2d,.st2d{display:none}
+body.nogl{background:#020308 url(tex/sky.jpg) 50% 50%/cover}
+body.nogl #gl{display:none}
+body.nogl .bh2d{display:block;position:fixed;z-index:1;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,#000 0 34%,#fff3dc 36%,#ffb066 41%,rgba(255,120,40,.35) 52%,transparent 68%);box-shadow:0 0 80px rgba(255,150,80,.35)}
+body.nogl .st2d{display:block;position:fixed;z-index:1;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(circle,#fff 0 8%,rgb(var(--sc,255 233 196)) 14%,rgb(var(--sc,255 196 120) / .32) 30%,transparent 68%)}
+body.nogl .pl2d{display:block;position:fixed;z-index:1;border-radius:50%;background-size:200% 100%;background-repeat:repeat-x;box-shadow:inset -40px -20px 80px rgba(0,0,0,.9),inset 6px 4px 30px rgba(255,255,255,.15)}
+
+@media(max-width:1100px){#dots span{display:none}}
+@media(max-width:760px),(max-aspect-ratio:4/5){
+  .scrim{background:linear-gradient(0deg,rgba(2,3,8,.94),rgba(2,3,8,.8) 40%,rgba(2,3,8,0) 58%)}
+  .intro{left:20px;right:20px;width:auto;top:auto;bottom:88px;transform:none}
+  .intro h2{font-size:clamp(34px,10vw,46px);margin-bottom:10px}
+  .bhl{margin-bottom:10px}
+  .sum{font-size:16px}
+  .xw{right:16px;top:var(--xy,52%)}
+  .explore{min-height:52px;font-size:16px;padding:0 20px 0 14px}
+  #dots{display:none}
+  .route{justify-content:space-between}
+  .panel{left:12px;right:12px;width:auto;bottom:80px;transform:none;max-height:none;padding:22px 20px 18px}
+  .pnav .hint{display:none}
+  .cap{left:20px;right:20px;width:auto;top:auto;bottom:84px;transform:none}
+  .cap b{font-size:clamp(30px,9vw,40px);margin:2px 0 8px}
+  .cap p{font-size:15px;margin-bottom:8px}
+  .cap .why{font-size:14px}
+  .media{gap:10px}
+  .media.one .ph{aspect-ratio:1}
+  .gx b{font-size:14px}
+}
+@media(prefers-reduced-motion:reduce){*,::before,::after{animation:none!important;transition-duration:.01s!important;transition-delay:0s!important}}
+</style>
+</head>
+<body data-mode="map">
+<canvas id="gl" aria-hidden="true"></canvas>
+<canvas id="fx" aria-hidden="true"></canvas>
+<div id="hit" data-in="pl" aria-hidden="true"></div>
+<div class="scrim"></div>
+<div class="bh2d" id="bh2d" data-in="bh" aria-hidden="true"></div>
+<div class="st2d" id="st2d" data-in="pl" aria-hidden="true"></div>
+<div class="pl2d" id="pl2d" data-in="pl" aria-hidden="true"></div>
+
+<section class="home away" id="home" data-in="map busy" aria-label="Home">
+  <div class="nm" id="nm">
+    <p class="hey">hey there, I'm</p>
+    <h1 id="nmh"><span class="first">Imranbek</span> <span class="last">Shakhabiddinov</span></h1>
+    <p class="sub">Senior at Millat Umidi School in Uzbekistan <span class="nw">· Class of 2027</span></p>
+    <button class="start" id="start" type="button"><span>Start the journey</span><b aria-hidden="true">→</b></button>
+    <p class="hint">or wander off and pick any galaxy you like</p>
+  </div>
+</section>
+<nav id="gals" class="fly" data-in="map busy" aria-label="Galaxies"></nav>
+
+<header class="chead" data-in="bh pl">
+  <button class="nb sm" id="tomap">← Galaxy map</button>
+  <div class="count" id="count">Galaxy 1 of 10</div>
+</header>
+
+<section class="intro" id="intro" data-in="bh" aria-label="This galaxy">
+  <p class="tag" id="itag"></p>
+  <h2 id="iname"></h2>
+  <p class="bhl">Black hole: <b id="ibh"></b></p>
+  <p class="sum" id="isum"></p>
+</section>
+<div class="hud" id="hud" data-in="bh"><span>Supermassive black hole</span><b id="bhn"></b></div>
+<div class="xw" data-in="bh"><button class="explore" id="explore" aria-label="Explore more: fly to this galaxy's planet"><i class="orb" aria-hidden="true"></i><span>Explore more</span><b aria-hidden="true">→</b></button></div>
+
+<nav class="route" data-in="bh" aria-label="Galaxies">
+  <button class="nb" id="prev" aria-label="Previous galaxy">←</button>
+  <ol id="dots"></ol>
+  <button class="nb go" id="next">Next galaxy →</button>
+</nav>
+
+<aside class="cap" id="cap" data-in="pl" aria-label="About this planet">
+  <small id="ckind">Meet this galaxy's planet</small>
+  <b id="cpn"></b>
+  <p id="cfact"></p>
+  <p class="why" id="cwhy"></p>
+  <p class="orb2" id="cstar"></p>
+</aside>
+<button class="press" id="press" data-in="pl" aria-expanded="false" aria-controls="panel"><i aria-hidden="true"></i>Press the planet to fly in</button>
+<p class="load" id="load" data-in="pl"></p>
+
+<main class="panel" id="panel" data-in="pl" tabindex="-1">
+  <button class="x" id="close" aria-label="Fly back out to the star system">×</button>
+  <article class="ch" data-id="about">
+    <p class="tag">About me</p>
+    <h2>Milky Way</h2>
+    <p>Hey! I'm Imranbek, a senior at Millat Umidi School in Uzbekistan, class of 2027. I shoot arrows, debate for fun, build a startup with my friends and write about economics.</p>
+    <p>Every galaxy on the map is one chapter of my story so far. Take your time and look around.</p>
+    <dl class="stats">
+      <div><dt>1510</dt><dd>SAT superscore (1500 in one sitting)</dd></div>
+      <div><dt>135</dt><dd>Duolingo English Test</dd></div>
+    </dl>
+  </article>
+
+  <article class="ch" data-id="archery">
+    <p class="tag">Chapter 1 · Archery</p>
+    <h2>Sagitta Reach</h2>
+    <p>Archery is where my head goes quiet. I train on an open field at the Republican Specialized Boarding School of the Olympic Reserve, about 21 hours a week, shooting at targets 60 meters away.</p>
+    <p>Six months in, I earned the Candidate Master of Sport title. Then came Kyrgyzstan and first place at the U18 International Team Archery Championship. Next target: Master of Sport.</p>
+    <dl class="stats">
+      <div><dt>CMS</dt><dd>Candidate Master of Sport</dd></div>
+      <div><dt>1st</dt><dd>U18 international championship, Kyrgyzstan</dd></div>
+      <div><dt>21 h</dt><dd>of training a week</dd></div>
+    </dl>
+    <div class="media">
+      <figure class="vid"><video src="img/archery_field.mp4" poster="img/archery_field.jpg" muted loop playsinline preload="none" aria-label="Video: me shooting on the open field, then the targets at the far end"></video><figcaption>Me on the field, doing my thing</figcaption></figure>
+      <figure><button class="ph" type="button" aria-label="Enlarge photo: holding the cup and the gold medal"><img src="img/archery_bishkek.jpg" alt="Me holding the winner's cup and a gold medal in front of the archery targets" width="590" height="786" loading="lazy" decoding="async"></button><figcaption>Gold in Kyrgyzstan, cup in hand</figcaption></figure>
+      <figure><button class="ph" type="button" aria-label="Enlarge photo: my archery kit"><img src="img/archery_kit.jpg" alt="My recurve bow, arrows, quiver and stabilizers laid out on a wooden floor" width="590" height="786" loading="lazy" decoding="async"></button><figcaption>The whole kit, laid out</figcaption></figure>
+    </div>
+  </article>
+
+  <article class="ch" data-id="wsc">
+    <p class="tag">Chapter 2 · World Scholar's Cup</p>
+    <h2>Vltava Cluster</h2>
+    <p>In 2026 the World Scholar's Cup Global Round took me all the way to Prague. I flew home with two gold medals, one for collaborative writing and one for individual debate. Not a bad trip!</p>
+    <dl class="stats">
+      <div><dt>Gold</dt><dd>Collaborative writing</dd></div>
+      <div><dt>Gold</dt><dd>Individual debate</dd></div>
+    </dl>
+    <figure class="media one">
+      <button class="ph" type="button" aria-label="Enlarge photo: Prague, with my medals"><img src="img/wsc_prague.jpg" alt="Me in Prague holding my medals, wrapped in my school's flag" width="590" height="786" loading="lazy" decoding="async" style="object-position:50% 36%"></button>
+      <figcaption>Prague, wrapped in the Millat Umidi flag, medals out</figcaption>
+    </figure>
+  </article>
+
+  <article class="ch" data-id="vorph">
+    <p class="tag">Chapter 3 · Vorph</p>
+    <h2>Vorph Expanse</h2>
+    <p>Vorph is the startup three friends and I started together: an AI finance company. We made it official (it's a registered MChJ, Uzbekistan's version of an LLC), and now we're building the scoring models at its heart.</p>
+    <p>It's still under construction at vorph.net, so come back later and see how it's going.</p>
+    <dl class="stats">
+      <div><dt>4</dt><dd>co-founders</dd></div>
+      <div><dt>MChJ</dt><dd>registered company (LLC)</dd></div>
+    </dl>
+    <figure class="media one">
+      <button class="ph" type="button" aria-label="Enlarge photo: at the Zero-to-One Competition"><img src="img/vorph_zero_to_one.jpg" alt="Me holding a Zero-to-One Competition certificate, standing next to a man in front of a screen" width="590" height="786" loading="lazy" decoding="async" style="object-position:50% 42%"></button>
+      <figcaption>At the Zero-to-One Competition, certificate in hand</figcaption>
+    </figure>
+  </article>
+
+  <article class="ch" data-id="research">
+    <p class="tag">Chapter 4 · Research</p>
+    <h2>Remittance Drift</h2>
+    <p>This one's still in the oven. My paper asks a question that matters a lot back home: how much does the money Uzbek workers send home depend on the Russian ruble?</p>
+    <figure class="paper">
+      <div class="bar"><span id="pgn">Partial draft · page 1 of 12</span><b class="wip">In progress</b></div>
+      <div class="sheet" id="sheet" tabindex="0" role="region" aria-label="Pages of my draft paper. It scrolls by itself; scroll it to take over."></div>
+    </figure>
+    <p>The data, method and results are written. So far, 20 years of central bank data say that when the ruble drops 10% against the dollar, remittances grow about 12% less in dollars. It looks like people keep sending the same amount in rubles. Next up: the introduction, discussion and conclusion.</p>
+    <p class="cite">“How Exposed Are Remittances to Uzbekistan to the Russian Ruble? Evidence from 2005–2025.” Work in progress, partial draft, December 2026.</p>
+    <dl class="stats">
+      <div><dt>−1.21</dt><dd>ruble coefficient in the main model</dd></div>
+      <div><dt>$21.9B</dt><dd>remittances to Uzbekistan in 2025</dd></div>
+      <div><dt>80</dt><dd>quarters in the robustness check</dd></div>
+    </dl>
+  </article>
+
+  <article class="ch" data-id="leadership">
+    <p class="tag">Chapter 5 · Student government</p>
+    <h2>Millat Union</h2>
+    <p>I wear two hats at Millat Umidi. As the Student Union's financial lead, I plan the budgets for student projects and keep the books open for everyone to see.</p>
+    <p>As Director of Club Affairs, I keep every club running: sharing out resources and helping new ideas get off the ground.</p>
+    <dl class="stats">
+      <div><dt>2</dt><dd>leadership roles</dd></div>
+      <div><dt>25 h</dt><dd>a week, combined</dd></div>
+    </dl>
+  </article>
+
+  <article class="ch" data-id="chess">
+    <p class="tag">Chapter 6 · Chess Club</p>
+    <h2>Sixty-Four</h2>
+    <p>In 11th grade I was president of our school chess club. I organized our in-school tournaments and kept 30+ members thinking a few moves ahead.</p>
+    <dl class="stats">
+      <div><dt>30+</dt><dd>members</dd></div>
+      <div><dt>11th</dt><dd>grade, as president</dd></div>
+    </dl>
+  </article>
+
+  <article class="ch" data-id="football">
+    <p class="tag">Chapter 7 · Football</p>
+    <h2>Nine Seasons</h2>
+    <p>Football was a huge part of growing up for me: nine years with Pakhtakor, Megasport and Lokomotiv Kids. The best moment? An offer to join the youth academy of a professional club in Bulgaria.</p>
+    <dl class="stats">
+      <div><dt>9</dt><dd>years playing</dd></div>
+      <div><dt>3</dt><dd>youth clubs</dd></div>
+      <div><dt>1</dt><dd>pro academy offer</dd></div>
+    </dl>
+  </article>
+
+  <article class="ch" data-id="arsenal">
+    <p class="tag">Chapter 8 · My team</p>
+    <h2>North London</h2>
+    <p>Arsenal is my team, and it has been for as long as I can remember. I started supporting them as a kid, pretty much the moment I started watching football. I couldn't even tell you the exact date, it's been that long.</p>
+    <p>That's why this galaxy's star is a pulsar. Pulsars are some of the most reliable clocks in the universe and they never skip a beat. Good season or bad, I'm still a Gunner. Come on you Gunners!</p>
+  </article>
+
+  <article class="ch" data-id="next">
+    <p class="tag">Next chapter</p>
+    <h2>Uncharted</h2>
+    <p>Next stop: university. I want to build a career in business leadership, with a master's degree somewhere along the way.</p>
+    <p>This map is still growing, so check back in a while!</p>
+    <button class="cta" data-map>Back to the galaxy map →</button>
+  </article>
+  <p class="credit2">Milky Way sky and planet surface detail: <a href="https://www.solarsystemscope.com/textures/" target="_blank" rel="noopener">Solar System Scope</a> maps, CC BY 4.0, based on NASA imagery.</p>
+</main>
+
+<nav class="pnav" data-in="pl" aria-label="Planet">
+  <button class="nb" id="toBh">← Black hole</button>
+  <p class="hint" id="phint"></p>
+  <button class="nb go" id="pnext">Next galaxy →</button>
+</nav>
+<p class="sr" id="live" aria-live="polite"></p>
+<dialog class="lb" id="lb" aria-label="Photo"><img id="lbi" alt=""><button class="x" id="lbx" aria-label="Close photo">×</button></dialog>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const TAU = Math.PI * 2;
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const body = document.body, root = document.documentElement;
+const clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+const ease = k => 1 - (1 - k) ** 3;
+
+/* each chapter: its galaxy on the map, its black hole and its planet */
+const G = [
+  {id: 'about', short: 'About me', gname: 'Milky Way', shape: 'bar', arms: 2, twist: 6, incl: .44, pa: -.35, spin: 1,
+   core: [255, 226, 190], arm: [160, 192, 255], knot: [255, 160, 200], acc: '#ffb38a', bh: 'Sagittarius A*',
+   gx: {type: 1, m: 2, k: 3.1, bar: .27, hii: .8, blue: 1, dust: 1.1, tau: 2.2, bA: 5, re: .07, n: 1.6, bq: .55},
+   sum: 'Start here! A little about me, my school and my test scores.',
+   disk: {hot: [1, .9, .74], cool: [1, .46, .16], rout: 13, el: .13, roll: -.07, az: .2, sky: [.5, .3]},
+   pl: {name: 'Earth', tx: {d: 'earth.jpg', n: 'earth_night.jpg', c: 'earth_clouds.jpg'}, kind: 2, tilt: .41, pitch: .3, amp: .3, size: 1, ext: 1.08, rot: .07, s0: 1.7,
+        atm: [.3, .55, 1], atmK: 26, atmS: 1, k: 1, wrap: .03, exp: 1.7, fb: '#3d6fb0',
+        fact: 'Home sweet home. The only planet we know of with life on it, and about 71% of it is ocean.', why: 'Every trip on this map starts here. Look closely and Uzbekistan spins into view first.'}},
+  {id: 'archery', short: 'Archery', gname: 'Sagitta Reach', shape: 'spiral', arms: 2, twist: 7.5, incl: .72, pa: .45, spin: 1,
+   core: [255, 216, 190], arm: [255, 136, 110], knot: [255, 236, 210], acc: '#ff8a70', bh: 'Bullseye A*',
+   gx: {type: 0, m: 2, k: 2.5, hii: 1.5, blue: 1, dust: 1.2, tau: 1.8, bA: 6, re: .05, n: 2, bq: .8},
+   sum: 'My happy place: an open field, a bow and a target 60 meters away. It got me a CMS title and a gold in Kyrgyzstan.',
+   disk: {hot: [1, .82, .62], cool: [1, .34, .1], rout: 12, el: .1, roll: .09, az: 1.4, sky: [2.2, -.4]},
+   pl: {name: 'Arrowfall', tx: {d: 'jupiter.jpg'}, kind: 3, feat: [.3667, .612], tilt: .05, pitch: .12, amp: .3, size: 1.05, ext: 1.08, rot: .085, s0: -.49,
+        atm: [1, .72, .55], atmK: 36, atmS: .35, k: 1.05, wrap: .05, exp: 1.6, fb: '#c98266',
+        fact: 'A gas giant whose biggest storm curled itself into a perfect target: gold in the middle, then red, blue, black and white.', why: 'Archery is all about hitting the middle. This planet wears a bullseye bigger than Earth.'}},
+  {id: 'wsc', short: "Scholar's Cup", gname: 'Vltava Cluster', shape: 'spiral', arms: 4, twist: 4.5, incl: .16, pa: -.18, spin: .8,
+   core: [255, 242, 210], arm: [255, 214, 140], knot: [255, 255, 255], acc: '#ffd27a', bh: 'Rebuttal A*',
+   gx: {type: 4, m: 2, k: 4, hii: .2, blue: .35, dust: .5, tau: 4, bA: 40, re: .22, n: 3, bq: .66, bc: [1, .84, .6], hz: .06, hd: .03},
+   sum: "Prague, 2026. I flew in for the World Scholar's Cup and flew home with two golds.",
+   disk: {hot: [1, .93, .72], cool: [1, .62, .22], rout: 14, el: .16, roll: -.12, az: 2.6, sky: [3.9, .8]},
+   pl: {name: 'Aurum', tx: {d: 'venus.jpg', r: 'saturn_ring.png'}, kind: 4, ring: 3, ringR: [1.3, 2], tint: [1, .7, .32], tilt: .38, pitch: .36, amp: .1, size: .64, ext: 2, rot: .06, s0: 0,
+        atm: [1, .78, .42], atmK: 18, atmS: .55, k: .95, wrap: .1, exp: 1.35, fb: '#d9a84e',
+        fact: 'Wrapped in golden clouds, with two rings and a clean gap between them.', why: 'Two rings for two gold medals from Prague. Seemed only fair.'}},
+  {id: 'vorph', short: 'Vorph', gname: 'Vorph Expanse', shape: 'spiral', arms: 3, twist: 6, incl: .86, pa: -.15, spin: 1.2,
+   core: [214, 246, 255], arm: [110, 214, 255], knot: [200, 255, 236], acc: '#7fd4ff', bh: 'Seed A*',
+   gx: {type: 5, m: 3, k: 3.4, hii: .9, blue: 1.5, dust: 1, tau: 1.6, bA: 4, re: .04, n: 1.5, bq: .8},
+   sum: 'Vorph, the AI finance startup my friends and I are building. Still under construction, still very exciting.',
+   disk: {hot: [.84, .92, 1], cool: [.5, .62, 1], rout: 12, el: .12, roll: .06, az: .9, sky: [1.2, -.9]},
+   pl: {name: 'Ledger', tx: {d: 'moon.jpg'}, kind: 5, tilt: .2, pitch: .25, amp: .3, size: .9, ext: 1.06, rot: .07, s0: .3,
+        atm: [.6, .8, 1], atmK: 40, atmS: .25, k: .8, wrap: .03, exp: 1.45, fb: '#c9d4de',
+        fact: 'An ice world laced with thousands of thin blue cracks, almost as neat as the lines in a ledger.', why: 'A finance startup lives on its numbers, so mine got a planet made of ledger lines.'}},
+  {id: 'research', short: 'Research', gname: 'Remittance Drift', shape: 'bar', arms: 2, twist: 4.2, incl: .07, pa: .5, spin: .9,
+   core: [232, 236, 255], arm: [148, 176, 255], knot: [255, 196, 228], acc: '#9db6ff', bh: 'Ruble A*',
+   gx: {type: 0, m: 2, k: 2.8, hii: .8, blue: 1, dust: 1.2, tau: 4, bA: 8, re: .07, n: 2, bq: .5, hz: .05, hd: .022},
+   sum: "My research paper on the ruble and the money people send home to Uzbekistan. I'm still writing it!",
+   disk: {hot: [.95, .96, 1], cool: [1, .72, .5], rout: 13, el: .09, roll: -.04, az: 3.3, sky: [5.1, .2]},
+   pl: {name: 'Beta', tx: {c: 'earth_clouds.jpg'}, kind: 6, tilt: .3, pitch: .22, amp: .3, size: .98, ext: 1.08, rot: .07, s0: 0,
+        atm: [.3, .55, 1], atmK: 24, atmS: .95, k: 1, wrap: .03, exp: 1.7, fb: '#1d4f8f',
+        fact: 'Ocean from pole to pole, just a few tiny islands, and tides that roll in like clockwork.', why: 'In my paper, beta is the number that shows how hard the ruble pulls on the money people send home.'}},
+  {id: 'leadership', short: 'Student gov', gname: 'Millat Union', shape: 'spiral', arms: 2, twist: 9.5, incl: .78, pa: -.5, spin: 1,
+   core: [255, 222, 236], arm: [255, 146, 200], knot: [178, 208, 255], acc: '#ff8cc4', bh: 'Treasury A*',
+   gx: {type: 0, m: 2, k: 2.2, hii: 1.3, blue: 1.1, dust: 1.3, tau: 1.8, bA: 6, re: .045, n: 2, bq: .8, scale: .8, comp: [.74, .3, 1]},
+   sum: 'Student government: I look after the money and keep the clubs running.',
+   disk: {hot: [1, .86, .8], cool: [1, .38, .3], rout: 12.5, el: .14, roll: .1, az: 4.4, sky: [.1, 1.1]},
+   pl: {name: 'Quorum', tx: {d: 'saturn.jpg', r: 'saturn_ring.png'}, kind: 7, ring: 1, ringR: [1.15, 2.35], tint: [1, .8, .86], tilt: .42, pitch: .42, amp: .12, size: .56, ext: 2.3, rot: .09, s0: 0,
+        atm: [1, .75, .85], atmK: 34, atmS: .35, k: 1.05, wrap: .04, exp: 1.6, fb: '#d98ab0',
+        fact: 'A striped giant with wide rings. Every band is its own river of wind, and somehow they all stay in balance.', why: 'Kind of like a school budget: every stripe gets its share.'}},
+  {id: 'chess', short: 'Chess', gname: 'Sixty-Four', shape: 'ell', incl: .72, pa: .3, spin: .7,
+   core: [246, 246, 250], arm: [196, 202, 220], knot: [255, 255, 255], acc: '#d9deea', bh: 'Zugzwang A*',
+   gx: {type: 3, dust: 0, tau: 0, bA: 22, re: .3, n: 3.2, bq: .7, bc: [1, .86, .68]},
+   sum: 'Back in 11th grade I ran our school chess club and its tournaments.',
+   disk: {hot: [.96, .96, 1], cool: [.72, .74, .82], rout: 11.5, el: .11, roll: -.09, az: 5.2, sky: [2.9, -1.2]},
+   pl: {name: 'Gambit', tx: {d: 'moon.jpg'}, kind: 8, tilt: .1, pitch: .15, amp: .35, size: .92, ext: 1.02, rot: .065, s0: 0,
+        atm: [0, 0, 0], atmK: 40, atmS: 0, k: .75, wrap: 0, exp: 1.5, fb: '#8a8a8a',
+        fact: 'Black and white rock, swirled together like marble all the way through.', why: "Black and white, just like every board I've played on."}},
+  {id: 'football', short: 'Football', gname: 'Nine Seasons', shape: 'spiral', arms: 3, twist: 5, incl: .9, pa: .2, spin: 1.1,
+   core: [226, 255, 232], arm: [130, 236, 180], knot: [255, 255, 214], acc: '#7ee0aa', bh: 'Golazo A*',
+   gx: {type: 0, m: 3, k: 2.1, hii: 1.4, blue: 1.3, dust: .9, tau: 1.5, bA: 4, re: .035, n: 1.5, bq: .8},
+   sum: 'Nine years of youth football, and one academy offer from a pro club in Bulgaria.',
+   disk: {hot: [1, .97, .86], cool: [1, .7, .36], rout: 13.5, el: .15, roll: .05, az: 6, sky: [4.6, .6]},
+   pl: {name: 'Academy', tx: {c: 'earth_clouds.jpg'}, kind: 9, tilt: .35, pitch: .25, amp: .3, size: .98, ext: 1.08, rot: .07, s0: .4,
+        atm: [.38, .7, .95], atmK: 26, atmS: .9, k: 1, wrap: .03, exp: 1.65, fb: '#3f8a46',
+        fact: 'Mostly open grassland, green from coast to coast.', why: 'Green like a matchday pitch. I spent nine seasons on those.'}},
+  {id: 'arsenal', short: 'My team', gname: 'North London', shape: 'bar', arms: 2, twist: 5, incl: .62, pa: .75, spin: 1,
+   core: [255, 228, 220], arm: [255, 96, 92], knot: [255, 255, 255], acc: '#ff6262', bh: 'Cannon A*',
+   gx: {type: 1, bar: .3, m: 2, k: 2.4, hii: 2.4, blue: .7, dust: 1.1, tau: 2, bA: 7, re: .06, n: 2, bq: .7},
+   sum: "My team! I've been an Arsenal fan for as long as I've been watching football.",
+   disk: {hot: [1, .86, .82], cool: [.96, .24, .16], rout: 12.5, el: .13, roll: .08, az: 3.9, sky: [3.4, -.75]},
+   pl: {name: 'Highbury', tx: {d: 'mercury.jpg'}, kind: 11, tilt: .3, pitch: .28, amp: .3, size: .95, ext: 1.06, rot: .07, s0: 0,
+        atm: [1, .62, .5], atmK: 30, atmS: .45, k: 1, wrap: .03, exp: 1.55, fb: '#b3422c',
+        fact: 'A rusty red desert world with two bright white ice caps at its poles.', why: "Red with white, just like an Arsenal shirt. It's named after the club's old stadium."}},
+  {id: 'next', short: "What's next", gname: 'Uncharted', shape: 'ring', incl: .9, pa: -.25, spin: .8,
+   core: [255, 206, 160], arm: [150, 190, 255], knot: [255, 255, 255], acc: '#ff7a5a', bh: 'Unnamed',
+   gx: {type: 2, dust: .3, tau: 1, bA: 9, re: .07, n: 2.6, bq: .9, bc: [1, .82, .58]},
+   sum: "What's next for me after high school (yes, there's a plan).",
+   disk: {hot: [1, .72, .48], cool: [.92, .24, .08], rout: 12, el: .12, roll: -.1, az: .5, sky: [5.8, -.5]},
+   pl: {name: 'Still forming', young: true, tx: {d: 'mercury.jpg'}, kind: 10, tilt: .2, pitch: .2, amp: .3, size: .95, ext: 1.1, rot: .06, s0: 0,
+        atm: [1, .4, .15], atmK: 22, atmS: .55, k: .85, wrap: .02, exp: 1.5, fb: '#5a2410',
+        fact: 'A baby planet that is still molten. Its crust keeps cracking open and glowing while it cools down.', why: "Like my next chapter, it's still taking shape."}}
+];
+const SZ = [1.15, .95, 1.05, .85, 1, .9, .85, .95, 1, 1.1];
+const chs = [...document.querySelectorAll('.ch')];
+for (const g of G) {
+  const f = g.pl.feat || [.5, .5], lon = (f[0] - .5) * TAU, th = f[1] * Math.PI;
+  g.pl.fq = [Math.sin(lon) * Math.sin(th), Math.cos(th), Math.cos(lon) * Math.sin(th)];
+}
+
+const mul = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const gs = R => (R() + R() + R() + R() - 2) * 1.73;
+const rgb = (a, al = 1) => `rgba(${a[0] | 0},${a[1] | 0},${a[2] | 0},${al})`;
+const mix = (a, b, t) => { t = clamp(t, 0, 1); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; };
+
+/* where a star sits in a face-on galaxy: radius 0..1 and angle */
+function place(g, R, i) {
+  let r, th;
+  if (g.shape === 'ell') { r = Math.min(1, Math.abs(gs(R)) * .26); th = R() * TAU; }
+  else if (g.shape === 'ring') { r = R() < .28 ? Math.abs(gs(R)) * .07 : .6 + gs(R) * .04; th = R() * TAU; }
+  else {
+    const arm = i % g.arms;
+    r = .02 + R() ** 1.5 * .98;
+    if (R() < .14) th = R() * TAU;
+    else if (g.shape === 'bar' && r < .2) th = arm * Math.PI + gs(R) * .08;
+    else th = arm * TAU / g.arms + g.twist * (g.shape === 'bar' ? r - .2 : r) + gs(R) * (.15 + r * .1);
+  }
+  return [r, th];
+}
+function bucket(g, r, R) {
+  const q = R();
+  if (g.shape !== 'ell' && r > .25 && q < .05) return 6;
+  if (q > .975) return 7;
+  return Math.min(5, Math.round(Math.min(1, r / .45) * 5));
+}
+function palette(g) {
+  const cols = [];
+  for (let i = 0; i < 6; i++) cols.push(rgb(mix(g.core, g.arm, i / 5)));
+  cols.push(rgb(g.knot), '#ffffff');
+  return cols;
+}
+
+/* ---------- 3x3 matrices, column-major ---------- */
+const norm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const M = {
+  id: () => new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]),
+  x: t => { const c = Math.cos(t), s = Math.sin(t); return new Float32Array([1, 0, 0, 0, c, s, 0, -s, c]); },
+  y: t => { const c = Math.cos(t), s = Math.sin(t); return new Float32Array([c, 0, -s, 0, 1, 0, s, 0, c]); },
+  z: t => { const c = Math.cos(t), s = Math.sin(t); return new Float32Array([c, s, 0, -s, c, 0, 0, 0, 1]); },
+  t: a => new Float32Array([a[0], a[3], a[6], a[1], a[4], a[7], a[2], a[5], a[8]]),
+  mul(a, b) {
+    const o = new Float32Array(9);
+    for (let k = 0; k < 3; k++) for (let r = 0; r < 3; r++) o[k * 3 + r] = a[r] * b[k * 3] + a[3 + r] * b[k * 3 + 1] + a[6 + r] * b[k * 3 + 2];
+    return o;
+  }
+};
+function ortho(m) {
+  const x = norm([m[0], m[1], m[2]]);
+  let y = [m[3], m[4], m[5]];
+  const d = x[0] * y[0] + x[1] * y[1] + x[2] * y[2];
+  y = norm([y[0] - d * x[0], y[1] - d * x[1], y[2] - d * x[2]]);
+  m.set([...x, ...y, ...cross(x, y)]);
+}
+/* camera looking along f, with a roll */
+function basis(f, roll) {
+  f = norm(f);
+  const r0 = norm(cross(f, [0, 1, 0])), u0 = cross(r0, f), c = Math.cos(roll), s = Math.sin(roll);
+  const r = [0, 1, 2].map(i => r0[i] * c + u0[i] * s), u = [0, 1, 2].map(i => u0[i] * c - r0[i] * s);
+  return new Float32Array([...r, ...u, ...f]);
+}
+const dirOf = (yaw, pitch) => [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch)];
+
+/* ---------- WebGL: sky, ray-traced black hole, planet ---------- */
+const gc = $('gl'), fx = $('fx'), c = fx.getContext('2d');
+let gl = null;
+try { gl = gc.getContext('webgl2', {alpha: false, antialias: false, depth: false, stencil: false, powerPreference: 'high-performance'}); } catch (e) { gl = null; }
+
+const VS = `#version 300 es
+void main(){vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2));gl_Position=vec4(p*2.-1.,0.,1.);}`;
+
+const HEAD = `#version 300 es
+precision highp float;
+precision highp sampler2D;
+out vec4 o;
+uniform vec2 uRes;
+uniform sampler2D uSky;
+uniform mat3 uSkyRot;
+uniform float uSkyGain,uFade,uExp;
+float h13(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float vn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
+return mix(mix(mix(h13(i),h13(i+vec3(1,0,0)),f.x),mix(h13(i+vec3(0,1,0)),h13(i+vec3(1,1,0)),f.x),f.y),
+mix(mix(h13(i+vec3(0,0,1)),h13(i+vec3(1,0,1)),f.x),mix(h13(i+vec3(0,1,1)),h13(i+vec3(1,1,1)),f.x),f.y),f.z);}
+vec3 sky(vec3 d){
+vec3 s=uSkyRot*d;
+vec2 uv=vec2(atan(s.x,-s.z)*.15915494+.5,acos(clamp(s.y,-1.,1.))*.31830989);
+vec2 dx=dFdx(uv),dy=dFdy(uv);dx.x-=floor(dx.x+.5);dy.x-=floor(dy.x+.5);
+vec3 c=textureGrad(uSky,uv,dx,dy).rgb;
+return c*c*uSkyGain;}
+vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
+vec4 fin(vec3 c){c=pow(aces(c*uExp),vec3(.4545))*uFade;return vec4(c+(h13(vec3(gl_FragCoord.xy,7.))-.5)/180.,1.);}
+`;
+
+/* bakes the Milky Way panorama once, with faint nebulae and a warm galactic core */
+const BAKE = `
+uniform sampler2D uSrc;
+float fbm(vec3 p){float s=0.,a=.5;for(int i=0;i<6;i++){s+=a*vn(p);p=p*2.03+vec3(3.1,1.7,5.3);a*=.5;}return s;}
+void main(){
+vec2 uv=gl_FragCoord.xy/uRes;
+float lon=(uv.x-.5)*6.2831853,th=uv.y*3.1415927;
+vec3 s=vec3(sin(th)*sin(lon),cos(th),-sin(th)*cos(lon));
+vec3 c=pow(textureLod(uSrc,uv,0.).rgb,vec3(2.2));
+float band=exp(-s.y*s.y*7.);
+float core=exp(-(lon*lon*1.6+s.y*s.y*30.));
+c*=mix(vec3(.92,.97,1.12),vec3(1.4,1.06,.76),core);
+float n=fbm(s*1.6+4.),m=fbm(s*3.2-2.),q=fbm(s*2.3+9.);
+float dens=smoothstep(.46,.82,n)*(.3+.7*m)*(.3+.7*band);
+vec3 nc=mix(vec3(.4,.16,.56),vec3(.1,.28,.64),smoothstep(.35,.65,m));
+nc=mix(nc,vec3(.78,.3,.2),smoothstep(.55,.78,q)*.7);
+c+=nc*dens*dens*.035;
+c+=vec3(.55,.62,.85)*band*.0025*(.5+fbm(s*9.));
+o=vec4(sqrt(clamp(c,0.,1.)),1.);
+}`;
+
+const SKY = `
+uniform mat3 uCam;uniform float uF;
+void main(){vec3 d=normalize(uCam*vec3((gl_FragCoord.xy-.5*uRes)/uF,1.));o=fin(sky(d));}`;
+
+/* Schwarzschild black hole: every pixel's light ray is bent around the hole step by step,
+   picking up the accretion disk wherever it crosses it, then the lensed sky behind */
+const BH = `
+uniform vec2 uC;uniform float uF,uT,uRin,uRout,uDisk,uGlow;uniform vec3 uCam,uHot,uCool;uniform mat3 uBasis;
+float turb(float r,float a,float sd){vec3 q=vec3(cos(a)*2.4,sin(a)*2.4,r*2.6+sd);
+return vn(q)*.5+vn(q*2.07+1.3)*.27+vn(q*4.3+2.7)*.15+vn(q*9.1+5.1)*.08;}
+vec4 disk(vec3 hp,vec3 v,float sm){
+float r=length(hp.xz),phi=atan(hp.z,hp.x);
+float om=2.4*pow(r,-1.5),ph=uT*.04,f1=fract(ph),f2=fract(ph+.5);
+float n=mix(turb(r,phi-om*f2*25.,7.),turb(r,phi-om*f1*25.,0.),1.-abs(2.*f1-1.));n=mix(n,.48,sm);
+float t=clamp((r-uRin)/(uRout-uRin),0.,1.);
+float dens=smoothstep(uRin*.96,uRin*1.15,r)*(1.-smoothstep(uRout*.42,uRout,r))*pow(uRin/r,1.4);
+dens*=(.2+1.6*n*n)*(.78+.22*sin(r*8.+n*7.));
+vec3 col=mix(uHot,uCool,smoothstep(0.,1.,pow(t,.55)));
+vec3 vd=normalize(vec3(-hp.z,0.,hp.x));
+float b=min(.6,sqrt(.5/r));
+float g=sqrt(1.-b*b)/(1.-b*dot(vd,-normalize(v)));
+col=mix(col,vec3(1.,.97,.92),clamp((g-1.)*.7,0.,.55))*mix(1.,g*g*g,.5)*sqrt(max(0.,1.-1./r));
+return vec4(col*dens*uDisk,clamp(dens*3.2,0.,1.));}
+void main(){
+vec2 p=(gl_FragCoord.xy-uC)/uF;
+vec3 pos=uCam,vel=normalize(uBasis*vec3(p,1.));
+vec3 hv=cross(pos,vel);float h2=dot(hv,hv);
+vec3 C=vec3(0.),hz=vec3(0.);float A=0.,nc=0.;bool esc=false;float rc=length(uCam);
+for(int i=0;i<300;i++){
+float r2=dot(pos,pos),r=sqrt(r2);
+if(r<1.)break;
+float dt=.05*r*(1.+.04*r);
+vec3 ac=-1.5*h2*pos/(r2*r2*r);
+vec3 np=pos+vel*dt+.5*ac*dt*dt;
+float n2=dot(np,np);
+vel+=.5*(ac-1.5*h2*np/(n2*n2*sqrt(n2)))*dt;
+if(pos.y*np.y<0.){vec3 hp=mix(pos,np,pos.y/(pos.y-np.y));float hr=length(hp.xz);
+if(hr>uRin*.9&&hr<uRout&&nc<1.5){vec4 d=disk(hp,vel,nc);C+=(1.-A)*d.rgb;A+=(1.-A)*d.a;if(A>.995)break;}nc+=1.;}
+float rx=length(np.xz);
+hz+=(1.-A)*exp(-np.y*np.y*2.)*smoothstep(uRin*.6,uRin*1.3,rx)*exp(-(rx-uRin)*.3)*dt;
+pos=np;
+if(r>rc+1.&&dot(pos,vel)>0.){esc=true;break;}
+}
+float pw=max(rc/uF,.002),kb=(sqrt(h2)-2.598)/pw;
+C+=(1.-A)*(1.-A)*uDisk*mix(uHot,vec3(1.,.95,.88),.6)*(.17*exp(-(kb-.7)*(kb-.7)*.5)+.035*exp(-abs(kb-.7)*.3))*smoothstep(-1.2,.6,kb);
+if(!esc)A=1.;
+C+=(1.-A)*sky(normalize(vel))+hz*uHot*uGlow;
+o=fin(C);}`;
+
+/* a planet lit by its star. Each world is built in the shader; NASA-based maps add real
+   surface detail (Jupiter's cloud bands, Venus's haze, lunar craters, Earth's clouds) */
+const PLANET = `
+uniform vec2 uC,uSunPx,uRingR;uniform float uR,uSunS,uBgF,uLoad,uCloud,uK,uWrap,uAtmK,uAtmS,uNightS,uT,uStarI,uStarF;
+uniform mat3 uRot,uBg;uniform vec3 uSun,uAtm,uFeat,uTint,uStar,uStarC,uLc,uCmpC;
+uniform vec4 uSA,uSB,uSC,uCmp,uSD,uPu,uFl;uniform vec3 uPa;
+uniform sampler2D uDay,uNight,uClouds,uRing;uniform int uKind,uRingMode;
+float fbm(vec3 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*vn(p);p=p*2.03+vec3(1.7,9.2,3.1);a*=.5;}return s/.97;}
+vec2 vor(vec3 p){vec3 i=floor(p),f=fract(p);float d1=8.,d2=8.;
+for(int z=-1;z<=1;z++)for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec3 o=vec3(x,y,z),c=i+o;
+vec3 r=o+vec3(h13(c),h13(c+17.1),h13(c+31.7))-f;float d=dot(r,r);
+if(d<d1){d2=d1;d1=d;}else if(d<d2)d2=d;}
+return vec2(sqrt(d1),sqrt(d2));}
+/* the same cells, but each cell's centre drifts on its own little loop, so the surface boils */
+vec3 vort(vec3 p,float t){vec3 i=floor(p),f=fract(p);float d1=8.,d2=8.,id=0.;
+for(int z=-1;z<=1;z++)for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec3 o=vec3(x,y,z),c=i+o;
+vec3 h=vec3(h13(c),h13(c+17.1),h13(c+31.7));
+vec3 r=o+.5+.38*sin(t*(.5+.6*h)+h*6.283)-f;float d=dot(r,r);
+if(d<d1){d2=d1;d1=d;id=h.x;}else if(d<d2)d2=d;}
+return vec3(sqrt(d1),sqrt(d2),id);}
+float lum(vec3 c){return dot(c,vec3(.3,.55,.15));}
+vec4 ringAt(float rr,float lod){
+float u=-1.,e=1.;
+if(uRingMode==1){u=(rr-uRingR.x)/(uRingR.y-uRingR.x);if(u<0.||u>1.)return vec4(0.);
+vec4 t=textureLod(uRing,vec2(u,.5),lod);return vec4(pow(t.rgb,vec3(2.2))*uTint,t.a);}
+if(uRingMode==3){
+if(rr>1.34&&rr<1.6){u=.33+(rr-1.34)/.26*.3;e=min(rr-1.34,1.6-rr);}
+else if(rr>1.72&&rr<1.96){u=.7+(rr-1.72)/.24*.24;e=min(rr-1.72,1.96-rr);}
+if(u<0.)return vec4(0.);
+vec4 t=textureLod(uRing,vec2(u,.5),lod);
+float l=lum(pow(t.rgb,vec3(2.2))),gr=exp2(lod)/1700.;
+float rl=1.+(1.-smoothstep(.25,.7,gr*45.))*.8*(vn(vec3(rr*45.,.5,.5))-.5)+(1.-smoothstep(.25,.7,gr*130.))*.5*(vn(vec3(rr*130.,1.5,.5))-.5);
+float al=clamp((.12+.8*pow(t.a,1.4))*rl,0.,1.);
+return vec4(uTint*(.22+l*.9+.35*t.a)*rl,al*smoothstep(0.,.012,e));}
+return vec4(0.);}
+/* each chapter's star. uSA: spots, spots-in-bands, granule scale, limb darkening.
+   uSB: flame tongues, corona streamers, spikes, glow radius (px). uSC: nebula ring, jets and dust disk, disk tilt, brightness.
+   uSD: spin angle, boiling clock, shimmering rays, pulsar. uFl: a flare (direction, strength, size).
+   uPu: the pulsar's magnetic axis right now, and its flash; uPa: the axis it spins around */
+vec3 starDisk(vec2 u,float sr,vec3 C){
+float x=length(u),m=sqrt(max(0.,1.-x*x));
+vec3 s=vec3(u,m);float a=uSD.x,ca=cos(a),sa=sin(a);
+vec3 q=vec3(ca*s.x+sa*s.z,s.y,-sa*s.x+ca*s.z);
+vec3 Cd=pow(C,vec3(1.8));
+vec3 b=mix(Cd*vec3(1.,.62,.36),Cd,pow(m,.45))*(.3+.7*pow(m,uSA.w));
+if(uSA.z>0.){vec3 v=vort(q*uSA.z,uSD.y);float cell=smoothstep(0.,.32,v.y-v.x);
+float gf=clamp(sr/uSA.z*.22-.25,0.,1.),fl=.9+.2*sin(uSD.y*1.9+v.z*40.);
+b*=(1.-.34*gf*(1.-cell)+.05*gf*cell)*mix(1.,fl,gf);}
+b*=.86+.28*vn(q*4.+vec3(3.,3.,3.+uSD.y*.1));
+if(uSA.x>0.){float lat=abs(q.y);
+float bd=mix(1.,smoothstep(.05,.15,lat)*(1.-smoothstep(.42,.6,lat)),uSA.y);
+float n=fbm(q*1.9+11.)*.72+vn(q*9.)*.28,t0=.76-uSA.x*.22;
+float pen=smoothstep(t0,t0+.025,n)*bd,umb=smoothstep(t0+.045,t0+.06,n)*bd;
+b+=Cd*.3*smoothstep(t0-.07,t0-.01,n)*(1.-pen)*bd*(1.-m*.6);
+b*=1.-.74*pen-.24*umb;}
+if(uFl.z>0.){vec3 fp=vec3(uFl.xy*.84,.54);float fd=length(s-fp);
+b+=vec3(1.,.96,.9)*uFl.z*(exp(-fd*fd/(uFl.w*uFl.w))*2.2+exp(-fd*fd/(uFl.w*uFl.w*9.))*.35);}
+return b;}
+vec3 star(vec2 fc){
+vec2 sv=fc-uStar.xy;float sr=max(uStar.z,.75),gR=max(sr,uSB.w);
+vec2 u=sv/sr;float x=length(u),ex=max(length(sv)-sr,0.)/gR;
+vec3 C=uStarC;
+vec2 cs=u/max(x,1e-4);
+float ra=uT*.02,rc=cos(ra),rs=sin(ra);vec2 cq=vec2(rc*cs.x-rs*cs.y,rs*cs.x+rc*cs.y);
+float st=1.+uSB.y*(fbm(vec3(cq*2.2,uT*.06))-.45)*2.2;
+float gb=1.+uFl.z*1.4+uPu.w*2.2;
+vec3 r=C*(1.1*exp(-ex*4.5)+.2*max(st,.2)*exp(-ex*1.3)+.014*exp(-ex*.35))*gb;
+if(uSD.z>0.){float ry=vn(vec3(cq*5.,uT*.35))*.6+vn(vec3(cq*12.,uT*.7+3.))*.4;
+r+=C*uSD.z*pow(ry,3.)*exp(-ex*1.15)*.55;}
+vec2 av=abs(sv)/gR;float sl=1.3/max(uSB.z,.2),tw=.8+.4*vn(vec3(uT*2.3,.5,.5));
+r+=C*.3*uSB.z*tw*(exp(-av.y*16.)*exp(-av.x*sl)+.6*exp(-av.x*16.)*exp(-av.y*sl));
+if(uFl.z>0.){vec2 fd=u-uFl.xy*1.05;float lp=abs(length(fd)-.22);
+r+=mix(C,vec3(1.,.55,.3),.5)*uFl.z*exp(-lp*lp/.004)*smoothstep(.9,1.02,x)*1.6;}
+if(uSB.x>0.&&x<1.9&&x>.96){float h=x-1.;
+float t=fbm(vec3(cq*3.6,h*4.-uT*.11))*.8+vn(vec3(cq*13.,h*15.-uT*.26))*.3;
+float pr=smoothstep(.47+h*.7,.6+h*.7,t)*exp(-max(h,0.)*2.8)*smoothstep(-.03,.02,h);
+r+=mix(C,vec3(1.,.3,.16),.7)*pr*uSB.x*2.6;}
+float dk=clamp((1.-x)*sr+.5,0.,1.);
+if(dk>0.)r=mix(r,starDisk(u*min(1.,.999/max(x,1e-4)),sr,C)*uSC.w,dk);
+if(uSC.x>0.){vec2 w=u*vec2(1.,1.25);float rr0=length(w);vec2 dn=w/max(rr0,1e-4);
+float lb=dot(dn,vec2(.8,.6)),wob=(fbm(vec3(dn*1.3,uT*.05+5.))-.5)*.55+.14*lb*lb;
+float rr=rr0/(1.+wob),d=(rr-uSC.x)/(uSC.x*.22);
+if(d>-6.&&d<4.){vec3 wq=vec3(w/uSC.x,0.),fl=vec3(uT*.06,-uT*.04,uT*.09);
+float fil=fbm(wq*3.+fl)*.6+vn(wq*10.+fl*2.+2.)*.4;
+float wave=.72+.38*sin(dot(dn,vec2(cos(uT*.3),sin(uT*.3)))*3.+uT*.6);
+vec3 nc=mix(vec3(.3,.9,.85),vec3(1.,.36,.24),smoothstep(-.7,1.,d+.7*(fil-.5)));
+r+=nc*exp(-d*d)*(.3+1.1*fil)*.5*wave+vec3(.35,.55,1.)*.09*(1.-smoothstep(-1.5,.5,d))*(.6+.6*fil);}}
+if(uSC.y>0.){float c2=cos(uSC.z),s2=sin(uSC.z);vec2 w=vec2(c2*u.x+s2*u.y,-s2*u.x+c2*u.y);
+float ay=abs(w.y);
+float lob=exp(-length(vec2(w.x/(1.+ay*.45),(ay-1.7)/1.4))*1.5)*(.75+.5*fbm(vec3(w*.9,3.)));
+r+=C*vec3(1.,.82,.72)*lob*.8;
+float kn=.55+.9*vn(vec3(ay*1.4-uT*.7,.5,0.));
+r+=vec3(.65,.78,1.)*exp(-abs(w.x)*42./(1.+ay*.08))*smoothstep(1.1,2.,ay)*exp(-ay*.25)*kn*.32;
+float dd=exp(-pow(w.y/(.3+.04*abs(w.x)),2.))*(1.-smoothstep(3.,5.5,abs(w.x)));
+r*=1.-.95*dd*(.8+.25*vn(vec3(w.x*3.-uT*.3*sign(w.y+1e-4),w.y*9.,2.)));
+r+=C*vec3(1.,.7,.5)*.1*exp(-pow((ay-.34-.04*abs(w.x))/.1,2.))*(1.-smoothstep(2.,5.,abs(w.x)));}
+if(uCmp.w>0.){vec2 cv=sv-uCmp.xy;float cr=max(uCmp.z,.75),cx=length(cv)/cr,cm=sqrt(max(0.,1.-cx*cx));
+float ce=max(length(cv)-cr,0.)/max(cr,uSB.w*.6);
+r+=uCmpC*(1.2*exp(-ce*4.)+.2*exp(-ce*1.2));
+float ck=clamp((1.-cx)*cr+.5,0.,1.);
+r=mix(r,uCmpC*vec3(1.,.8,.6)*(.3+.7*pow(cm,.6))*(.9+.2*vn(vec3(cv/cr*4.,uT*.02)))*4.5,ck);
+vec2 ab=uCmp.xy;float L2=dot(ab,ab),tt=clamp(dot(sv,ab)/L2,0.,1.);
+float bw=length(sv-ab*tt)/(sr*.12*(1.+1.5*tt*(1.-tt)));
+r+=mix(C,uCmpC,tt)*exp(-bw*bw)*.25*(.5+.9*vn(vec3(tt*9.-uT*1.1,.5,.5)))*smoothstep(.0,.25,tt)*smoothstep(1.,.75,tt);}
+if(uSD.w>0.){vec2 v=sv/gR;float rho=length(v);
+/* two beams that sweep round like a lighthouse, brightest when one swings toward us */
+for(int k=0;k<2;k++){vec3 mk=k==0?uPu.xyz:-uPu.xyz;float lp=length(mk.xy);
+if(lp>.03){vec2 bn=mk.xy/lp;float al=dot(v,bn),pp=abs(bn.x*v.y-bn.y*v.x),w=.03+al*.06;
+float I=step(0.,al)*exp(-pow(pp/w,2.))*exp(-al/(3.*lp))*smoothstep(0.,.3,al)*(.45+1.4*max(mk.z,0.));
+r+=mix(vec3(1.,.26,.2),vec3(.88,.94,1.),exp(-pow(pp/(w*.33),2.)))*I*.85;}}
+r+=vec3(.85,.92,1.)*uPu.w*(exp(-rho*3.2)*2.4+exp(-rho*.9)*.35);
+/* magnetic field loops, turning with the star */
+float lq=max(length(uPu.xy),.05);vec2 bq=uPu.xy/lq;
+float sn=abs(bq.x*v.y-bq.y*v.x)/max(rho,1e-3),Lf=rho/max(sn*sn,1e-3);
+float fq=abs(fract(log2(Lf/.7))-.5);
+r+=vec3(.5,.58,1.)*exp(-fq*fq/.006)*smoothstep(.12,.35,rho)*exp(-rho*.9)*step(Lf,5.6)*.22;
+/* the wind nebula: lumpy gas that churns, lights up wherever a beam passes, with wisps rippling outward */
+float la=max(length(uPa.xy),1e-3);vec2 an=uPa.xy/la;vec2 tw2=vec2(an.y*v.x-an.x*v.y,dot(v,an));
+if(rho<4.5){vec2 dn=v/max(rho,1e-3);
+float wob=fbm(vec3(dn*1.4,uT*.07))-.5;
+float trr=length(vec2(tw2.x,tw2.y/.75))*(1.+.7*wob);
+float ws=fbm(vec3(v*1.6,uT*.18))*.6+fbm(vec3(v*4.+3.,uT*.35))*.4;
+float wisp=0.;for(int k=0;k<3;k++){float fk=fract(uT*.12+float(k)/3.),ek=(trr-.6-fk*1.9)/.14;
+wisp+=exp(-ek*ek)*(1.-fk)*smoothstep(0.,.15,fk);}
+float lit=0.;for(int k=0;k<2;k++){vec3 mk=k==0?uPu.xyz:-uPu.xyz;float lp=length(mk.xy);
+if(lp>.03){vec2 bn=mk.xy/lp;float al=dot(v,bn),pp=abs(bn.x*v.y-bn.y*v.x);lit+=step(0.,al)*exp(-pp*pp/(.06+al*al*.08));}}
+float tb=length(vec2(tw2.x*1.2,tw2.y*.68))*(1.+.8*wob),body=exp(-pow(tb/2.2,2.))*(.15+.95*ws*ws);
+float fil=1.-abs(fbm(vec3(v*2.2+7.,uT*.05))*2.-1.);fil=pow(fil,8.)*smoothstep(3.3,1.4,tb)*smoothstep(.5,1.2,tb)*smoothstep(.35,.65,ws);
+r+=(vec3(.42,.58,1.)*(body*.24+wisp*.2*(.5+ws))*(1.+1.6*lit)+vec3(1.,.3,.32)*fil*.3*(1.+lit)+vec3(.85,.9,1.)*uPu.w*body*.3)*smoothstep(4.5,3.2,rho);}
+float ja=abs(tw2.y),jp=abs(tw2.x);
+r+=vec3(.6,.75,1.)*exp(-pow(jp/(.035+ja*.05),2.))*exp(-ja*.8)*smoothstep(.1,.35,ja)*.35*(.5+.9*vn(vec3(ja*3.-uT*1.6,.5,.5)));}
+return r;}
+void main(){
+vec2 fc=gl_FragCoord.xy;
+vec3 col=sky(normalize(uBg*vec3((fc-.5*uRes)/uBgF,1.)));
+vec2 sd=(fc-uSunPx)/uRes.y;float sl=length(sd);
+col+=mix(vec3(1.,.92,.8),uStarC,.6)*uSunS*(.0005/(sl*sl+.0003)+.1*exp(-sl*4.)+.16*exp(-abs(sd.y)*220.)*exp(-abs(sd.x)*5.));
+vec3 stc=uStarI>.001?star(fc)*uStarI:vec3(0.);
+col+=stc*(1.-uStarF);
+vec2 p=(fc-uC)/uR;float d=length(p),z=sqrt(max(0.,1.-d*d));
+vec3 n=vec3(p/max(d,1.),z),q=uRot*n;
+vec2 uv=vec2(atan(q.x,q.z)*.15915494+.5,acos(clamp(q.y,-1.,1.))*.31830989);
+vec2 dx=dFdx(uv),dy=dFdy(uv);dx.x-=floor(dx.x+.5);dy.x-=floor(dy.x+.5);
+float aw=1.2/(uR*max(z,.12));
+vec3 tx=pow(textureGrad(uDay,uv,dx,dy).rgb,vec3(2.2));
+vec3 alb=tx,emi=vec3(0.);float oc=0.,cl=0.,gls=0.;
+if(uKind==2){
+oc=smoothstep(.015,.06,tx.b-tx.r*1.3);
+cl=textureGrad(uClouds,uv+vec2(uCloud,0.),dx,dy).r;
+}else if(uKind==3){
+float x=clamp((lum(tx)-.2)*1.9,0.,1.);
+vec3 b=mix(vec3(.34,.1,.05),vec3(.8,.4,.27),smoothstep(0.,.5,x));
+b=mix(b,vec3(.94,.82,.7),smoothstep(.5,1.,x));
+alb=mix(b,tx*vec3(1.1,.8,.66),.25);
+vec3 t1=normalize(cross(uFeat,vec3(0.,1.,0.))),t2=cross(uFeat,t1);
+vec2 lp=vec2(dot(q,t1),dot(q,t2));
+float r=length(lp*vec2(.88,1.))/.39;
+if(r<1.8&&dot(q,uFeat)>0.){
+float a=atan(lp.y,lp.x);
+float th=3.4*(1.-smoothstep(0.,1.25,r))-uT*.05*max(0.,1.25-r);
+float sw=a+th;
+vec2 cs=vec2(cos(sw),sin(sw));
+vec2 us=vec2(sw*.15915494+.5,.3+r*.3);
+float lo=log2(max(1.,2048./(6.283*max(r,.04)*.39*uR)));
+float Ld=lum(pow(textureLod(uDay,us,lo).rgb,vec3(2.2))),Lm=lum(pow(textureLod(uDay,us,lo+3.).rgb,vec3(2.2)));
+float df=clamp(Ld/max(Lm,.05),.5,1.6);
+float tn=fbm(vec3(cs*r*2.4,r*1.2+4.)),fil=fbm(vec3(cs*3.,r*42.+1.)),fl2=fbm(vec3(cs*r*14.,r*9.));
+float rr=r*(1.+.15*(tn-.5))+.025*(vn(vec3(cs*5.,r*8.))-.5);
+float e=.025+.025*fl2;
+vec3 sc=mix(vec3(.98,.76,.36),vec3(.7,.19,.09),smoothstep(.2-e,.2+e,rr));
+sc=mix(sc,vec3(.33,.44,.6),smoothstep(.4-e,.4+e,rr));
+sc=mix(sc,vec3(.1,.07,.06),smoothstep(.6-e,.6+e,rr));
+sc=mix(sc,vec3(.92,.86,.78),smoothstep(.8-e,.8+e,rr));
+sc*=(.82+.3*fil)*df;
+alb=mix(alb,sc,1.-smoothstep(.96,1.08,rr));
+alb*=1.-.42*exp(-pow((r-1.11)/.06,2.))*(.4+tn)*df;
+alb=mix(alb,vec3(.94,.86,.78)*df,exp(-pow((r-1.26)/.12,2.))*.22*smoothstep(.4,.7,tn));
+}
+}else if(uKind==4){
+float x=clamp((lum(tx)-.36)*3.,0.,1.);
+float zf=fbm(vec3(q.x*1.6,q.y*10.,q.z*1.6)+vec3(uT*.008,0.,0.));
+x=clamp(x*.6+zf*.75-.15,0.,1.);
+alb=mix(vec3(.3,.14,.02),vec3(.84,.54,.17),smoothstep(.08,.75,x));
+alb=mix(alb,vec3(1.,.82,.5),smoothstep(.75,1.,x)*.45);
+gls=.28;
+}else if(uKind==5){
+float L=lum(tx),Lb=lum(pow(textureLod(uDay,uv,5.5).rgb,vec3(2.2)));
+float det=clamp(L/max(Lb,.03),.75,1.25);
+float mt=fbm(q*2.6+7.);
+vec3 ice=mix(vec3(.68,.64,.58),vec3(.9,.92,.94),smoothstep(.3,.7,mt));
+ice=mix(ice,vec3(.56,.44,.34),smoothstep(.6,.8,fbm(q*4.+2.))*.55)*det;
+float lat=asin(clamp(q.y,-1.,1.));
+float u=lat*11.46+(fbm(q*1.3+11.)-.5)*1.7;
+float row=floor(u+.5),du=abs(fract(u+.5)-.5)/11.46;
+float wv=.0012+.0018*h13(vec3(row,3.,1.)),seg=smoothstep(.3,.5,fbm(q*3.2+row*1.7));
+float ln=(1.-smoothstep(wv,wv+aw,du))*seg,rid=(1.-smoothstep(wv*2.8,wv*2.8+aw,du))*seg;
+float ar=0.,ra=0.;
+for(int k=0;k<8;k++){vec3 ax=normalize(vec3(h13(vec3(k,1,2))-.5,h13(vec3(k,3,4))-.5,h13(vec3(k,5,6))-.5));
+float dk=abs(dot(q,ax)+.035*(vn(q*7.+float(k))-.5)),wk=.001+.0016*h13(vec3(k,7,8));
+float sg=smoothstep(.35,.55,fbm(q*2.5+float(k)*3.1));
+ar=max(ar,(1.-smoothstep(wk,wk+aw,dk))*sg*.85);ra=max(ra,(1.-smoothstep(wk*2.6,wk*2.6+aw,dk))*sg);}
+float lines=max(ln,ar);
+vec3 lc=mix(vec3(.16,.32,.52),vec3(.4,.3,.22),smoothstep(.55,.75,fbm(q*5.+3.))*.6);
+alb=mix(ice,lc,lines*.85);
+alb+=vec3(.07)*max(rid-ln,ra-ar);
+gls=.12;
+}else if(uKind==6){
+float h=fbm(q*2.5+3.)*.75+fbm(q*7.+1.)*.35;
+float isl=smoothstep(.705,.718,h),sh=smoothstep(.6,.7,h);
+vec3 sea=mix(vec3(.004,.025,.09),vec3(.01,.075,.19),fbm(q*3.5+8.));
+sea=mix(sea,vec3(.02,.28,.33),sh*.75);
+vec3 land=mix(vec3(.46,.42,.3),vec3(.1,.22,.06),smoothstep(.3,.7,fbm(q*14.)));
+alb=mix(sea,land,isl);oc=1.-isl;
+cl=textureGrad(uClouds,vec2(.37-uv.x+uCloud,uv.y),dx,dy).r;cl=clamp(cl*1.1,0.,1.);
+}else if(uKind==7){
+float x=clamp((lum(tx)-.3)*1.9,0.,1.);
+float bd=fbm(vec3(q.y*26.,q.x*.7,q.z*.7));
+x=clamp(x*.75+(bd-.5)*.55+.12,0.,1.);
+alb=mix(vec3(.36,.12,.2),vec3(.93,.64,.74),smoothstep(.08,.7,x));
+alb=mix(alb,vec3(.99,.9,.9),smoothstep(.7,1.,x)*.7);
+}else if(uKind==8){
+float L=lum(tx),Lb=lum(pow(textureLod(uDay,uv,5.5).rgb,vec3(2.2)));
+float det=clamp(L/max(Lb,.03),.55,1.5);
+vec3 w=q*1.3+vec3(fbm(q*1.5+1.),fbm(q*1.5+5.),fbm(q*1.5+9.))*2.;
+float v=fbm(w*1.4+3.),s=smoothstep(.47,.53,v);
+float vv=abs(fbm(w*3.2+7.)-.5),vein=1.-smoothstep(0.,.02+aw*2.,vv);
+float vv2=abs(fbm(w*7.+2.)-.5),vein2=1.-smoothstep(0.,.015+aw*3.,vv2);
+alb=mix(vec3(.03,.03,.034),vec3(.82,.82,.8),s);
+alb=mix(alb,mix(vec3(.5),vec3(.16),s),max(vein*.65,vein2*.35));
+alb*=det;
+}else if(uKind==9){
+float h=fbm(q*1.8+5.)*.7+fbm(q*5.+2.)*.3;
+float land=smoothstep(.47,.485,h),v=fbm(q*9.+1.),v2=fbm(q*26.+3.);
+vec3 g=mix(vec3(.018,.06,.016),vec3(.075,.19,.035),smoothstep(.3,.72,v));
+g=mix(g,vec3(.2,.24,.08),smoothstep(.62,.8,v2)*.45);
+g=mix(g,vec3(.34,.29,.17),smoothstep(.66,.78,fbm(q*3.+9.))*.45);
+g=mix(g,vec3(.24,.2,.13),smoothstep(.63,.72,h)*.55);
+float ice=smoothstep(.86,.93,abs(q.y)+.06*fbm(q*6.));
+vec3 sea=mix(vec3(.004,.025,.08),vec3(.02,.2,.24),smoothstep(.4,.47,h));
+alb=mix(mix(sea,g,land),vec3(.85,.88,.9),ice);
+oc=(1.-land)*(1.-ice);
+cl=textureGrad(uClouds,vec2(uv.x+.61+uCloud*.8,1.-uv.y),dx,dy).r*.85;
+}else if(uKind==10){
+float L=lum(tx),Lb=lum(pow(textureLod(uDay,uv,5.5).rgb,vec3(2.2)));
+float det=clamp(L/max(Lb,.03),.5,1.6);
+vec3 qw=q+.14*vec3(fbm(q*3.),fbm(q*3.+4.),fbm(q*3.+8.));
+vec2 v1=vor(qw*4.2+1.),v2=vor(qw*11.+7.);
+float ck=(1.-smoothstep(0.,.025+.06*fbm(q*6.),v1.y-v1.x))*smoothstep(.3,.55,fbm(q*4.+1.));
+float ck2=(1.-smoothstep(0.,.03,v2.y-v2.x))*smoothstep(.45,.65,fbm(q*5.+6.));
+float sea=smoothstep(.55,.62,fbm(q*1.7+2.));
+float hot=max(ck*(.55+.45*fbm(q*7.+uT*.04)),ck2*.5);
+hot=max(hot,sea*(.3+.7*(1.-smoothstep(0.,.12,v2.y-v2.x))));
+alb=vec3(.075,.065,.06)*det*(1.-sea*.85);
+float pu=.85+.15*sin(uT*.6+fbm(q*3.)*6.);
+emi=mix(vec3(.8,.08,.01),vec3(1.,.55,.15),hot)*hot*hot*2.2*pu+vec3(1.,.85,.55)*pow(hot,5.)*1.6;
+}else if(uKind==11){
+float L=lum(tx),Lb=lum(pow(textureLod(uDay,uv,5.5).rgb,vec3(2.2)));
+float det=clamp(L/max(Lb,.03),.55,1.5);
+float h=fbm(q*1.6+2.)*.7+fbm(q*4.5+7.)*.3;
+vec3 rust=mix(vec3(.34,.1,.045),vec3(.62,.26,.12),smoothstep(.35,.7,h));
+rust=mix(rust,vec3(.17,.06,.04),smoothstep(.55,.7,fbm(q*2.2+5.))*.7);
+rust=mix(rust,vec3(.8,.47,.3),smoothstep(.7,.85,fbm(q*6.+1.))*.35);
+float cy=abs(q.y+.08+.07*sin(q.x*3.+q.z*2.)+.035*(fbm(q*6.)-.5));
+float cn=(1.-smoothstep(0.,.03+aw,cy))*(.6+.4*smoothstep(.003,.02,cy))*smoothstep(-.2,.3,q.z)*smoothstep(-.8,-.3,q.x)*(1.-smoothstep(.35,.85,q.x));
+rust*=1.-.5*cn;
+float lat=q.y,ny=fbm(q*5.+3.),rad=sqrt(max(0.,1.-lat*lat));
+float capN=smoothstep(.83,.86,lat+.1*(ny-.5)),capS=smoothstep(.89,.92,-lat+.1*(ny-.5));
+float trough=smoothstep(.6,.85,sin(atan(q.x,q.z)*2.+rad*40.+ny*7.))*smoothstep(.35,.6,fbm(q*7.+2.))*capN*smoothstep(.05,.3,rad)*.35;
+alb=mix(rust*det,vec3(.93,.92,.9)*(1.-trough),max(capN,capS));
+alb=mix(alb,vec3(.66,.42,.33),smoothstep(.68,.77,abs(lat))*(1.-max(capN,capS))*.4);
+gls=.05;
+}
+vec3 sL=uRot*uSun,ro=uRot*vec3(p,3.),rd=uRot*vec3(0.,0.,-1.);
+float tr=-ro.y/(abs(rd.y)<1e-4?1e-4:rd.y);
+vec3 hp=ro+tr*rd;float rr=length(hp.xz);
+float lod=log2(max(1.,length(vec2(dFdx(rr),dFdy(rr)))*1700.));
+vec4 rt=ringAt(rr,lod);
+float ts=-q.y/(abs(sL.y)<1e-4?1e-4:sL.y);
+vec3 sp=q+ts*sL;float rs=uRingMode>0?ringAt(length(sp.xz),3.).a*step(0.,ts):0.;
+float ndl=dot(n,uSun),mu=max(z,.03);
+float lam=clamp((ndl+uWrap)/(1.+uWrap),0.,1.);
+float dif=pow(lam,uK)*min(2.2,pow(mu,uK-1.));
+vec3 surf=alb*dif;
+vec3 hv=normalize(uSun+vec3(0.,0.,1.));float ndh=max(dot(n,hv),0.);
+surf+=vec3(1.,.93,.8)*pow(ndh,60.)*oc*(1.-cl)*lam*.9;
+surf+=alb*pow(ndh,10.)*gls*lam;
+surf=mix(surf,vec3(.92)*clamp(ndl*1.1+.06,0.,1.),cl*.9);
+surf*=uLc;
+if(uKind==2)surf+=pow(textureGrad(uNight,uv,dx,dy).rgb,vec3(2.2))*vec3(1.,.8,.55)*uNightS*(1.-smoothstep(-.2,.05,ndl))*(1.-cl*.7);
+surf*=1.-.8*rs;
+surf+=alb*.003+emi*(1.-cl*.5);
+float la=smoothstep(-.3,.55,ndl);
+surf=mix(surf,uAtm*la,pow(1.-mu,2.4)*uAtmS*.6);
+surf*=uLoad;
+float aa=clamp((1.-d)*uR+.5,0.,1.);
+vec2 pd=p/max(d,1e-4);
+float hl=smoothstep(-.45,.75,dot(pd,normalize(uSun.xy+1e-5))*.85+uSun.z*.3);
+col+=uAtm*exp(-max(d-1.,0.)*uAtmK)*hl*uAtmS;
+if(uKind==10)col+=vec3(1.,.35,.1)*exp(-max(d-1.,0.)*14.)*.18*uLoad;
+vec3 pc=mix(col,surf,aa);
+if(rt.a>0.&&(d>=1.||tr<3.-z)){
+float lit=sign(sL.y)==sign(-rd.y)?1.:.3;
+float bb=dot(hp,sL),cc=dot(hp,hp)-1.,disc=bb*bb-cc;
+float sh=smoothstep(0.,.02,disc)*step(bb,0.);
+vec3 rc=rt.rgb;rc=mix(vec3(lum(rc)),rc,uRingMode==3?1.:.7)*lit*(.4+.6*sqrt(abs(sL.y)))*(uRingMode==3?.9:1.6)*(1.-.92*sh);
+pc=mix(pc,rc*uLc*uLoad,rt.a*.95);}
+pc+=stc*uStarF;
+o=fin(pc);}`;
+
+/* galaxies: GALB paints one galaxy face-on (old stars, young blue arms, pink star-forming
+   knots, dust lanes, bars, rings); GALD then looks at it through a tilted disk of stars and
+   dust, so lanes cross the bulge and edge-on disks get their dark midplane */
+const QVS = `#version 300 es
+uniform vec4 uQ;
+void main(){vec2 c=vec2(float(gl_VertexID&1),float(gl_VertexID>>1));gl_Position=vec4(mix(uQ.xy,uQ.zw,c),0.,1.);}`;
+const GALB = `
+uniform int uType;uniform float uM,uKk,uBar,uSeed,uHII,uBlue,uDust,uScale;uniform vec3 uComp;
+float fbm(vec3 p){float s=0.,a=.5;for(int i=0;i<5;i++){s+=a*vn(p);p=p*2.07+vec3(1.7,9.2,3.1);a*=.5;}return s/.97;}
+float knots(vec2 p,float sc,float pr,float sz,float sd){
+vec2 g=p*sc,i=floor(g),f=fract(g);float b=0.;
+for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 o=vec2(x,y),c=i+o;
+float h=h13(vec3(c,uSeed+sd));if(h>pr)continue;
+vec2 pt=o+vec2(h13(vec3(c,uSeed+sd+7.7)),h13(vec3(c,uSeed+sd+1.3)))-f;
+float s=sz*(.45+h13(vec3(c,uSeed+sd+5.))*1.1);
+b+=exp(-dot(pt,pt)/(s*s))*(.25+.75*h13(vec3(c,uSeed+sd+9.)));}
+return b;}
+void main(){
+vec2 p=gl_FragCoord.xy/uRes*2.-1.;
+vec2 pm=p/uScale;
+float r=length(pm),th=atan(pm.y,pm.x);
+float n1=fbm(vec3(pm*2.6,uSeed)),n2=fbm(vec3(pm*8.,uSeed+4.)),n3=fbm(vec3(pm*21.,uSeed+8.));
+vec3 E=vec3(0.);float D=0.;
+float outer=1.-smoothstep(.62,.98,r);
+if(uType==3){
+E+=vec3(1.,.9,.74)*knots(p,26.,.12*exp(-length(p)/.35),.16,3.)*.7;
+}else if(uType==2){
+float rw=.055+.02*n1,rg=exp(-pow((r-.6-.03*(n1-.5))/rw,2.));
+float cl=knots(pm,26.,.5,.22,1.)+knots(pm,52.,.4,.2,2.)*.6;
+E+=vec3(.62,.75,1.)*rg*(.3+.9*smoothstep(.3,.75,n2*.6+n3*.5))*(.6+cl*.6)*.4;
+E+=vec3(1.,.4,.58)*rg*knots(pm,38.,.25,.22,4.)*.6;
+E+=vec3(1.,.9,.76)*exp(-pow((r-.6)/.2,2.))*.025;
+E+=vec3(1.,.82,.66)*exp(-r/.1)*.1;
+vec2 bg=(pm-vec2(.21,.13))*mat2(.8,.6,-.6,.8)*vec2(1.,2.4);
+E+=vec3(1.,.62,.42)*(exp(-dot(bg,bg)/.0012)*.7+exp(-dot(bg,bg)/.006)*.12);
+D=rg*.35*n2;
+}else{
+float rb=uBar>0.?max(r,uBar):max(r,.04);
+float ph=uM*(th+uKk*log(rb/(uBar>0.?uBar:.3)));
+float wp=uType==5?4.5:1.5;
+ph+=(n1-.5)*wp+(n2-.5)*.7;
+float c1=.5+.5*cos(ph);
+float aS=pow(c1,uType==5?3.:6.),aW=pow(c1,1.8);
+float inner=uBar>0.?smoothstep(uBar*.85,uBar*1.3,r):smoothstep(.05,.2,r);
+float old=exp(-r/.19)*(.42+.58*aW*inner);
+float yng=aS*inner*exp(-r/.45)*outer*(.35+1.1*smoothstep(.35,.8,n2*.6+n3*.5));
+float hii=(knots(pm,36.,.45*aS*inner,.22,1.)+knots(pm,75.,.35*aS*inner,.2,2.)*.6)*inner*outer;
+float blu=knots(pm,58.,.45*aW*inner,.2,3.)*inner*outer;
+E+=vec3(1.,.84,.66)*old*.62;
+E+=vec3(.55,.68,1.)*yng*uBlue*.75;
+E+=vec3(1.,.36,.54)*hii*uHII*.55;
+E+=vec3(.72,.82,1.)*blu*.32*uBlue;
+float lane=pow(.5+.5*cos(ph+.85),10.)*(.25+1.6*n2);
+D+=lane*inner*exp(-r/.5)*outer*2.+.3*exp(-r/.3)*n2+pow(n3,3.)*aW*inner*outer*1.1;
+D*=uDust;
+if(uType==1){
+float bar=exp(-pow(abs(pm.x)/uBar,2.4)-pow(pm.y/(uBar*.28),2.));
+E+=vec3(1.,.86,.66)*bar*.75;
+float ln=exp(-pow((pm.y-sign(pm.x)*uBar*.16)/(uBar*.05),2.))*smoothstep(uBar*1.05,uBar*.4,abs(pm.x))*smoothstep(.02,.07,abs(pm.x));
+D+=ln*1.4*(.6+.8*n2);
+E+=vec3(.75,.8,1.)*exp(-pow((r-uBar*1.08)/.035,2.))*.18*(.4+n2);
+}
+if(uType==4){
+float rg=exp(-pow((r-.62)/.12,2.));
+E+=vec3(1.,.88,.74)*rg*.35*(.5+.9*n2);
+D+=exp(-pow((r-.6)/.11,2.))*(.6+n2)*2.5;
+}
+}
+if(uComp.z>0.){vec2 cp=p-uComp.xy;float cr=length(cp);
+E+=vec3(1.,.8,.58)*uComp.z*(exp(-cr/.03)*1.5+exp(-cr/.09)*.35);
+D+=exp(-cr/.07)*.45*n2*uComp.z;
+vec2 bd=p-uComp.xy*.82;E+=vec3(.9,.85,.8)*exp(-dot(bd,bd)/.01)*.05*n2;}
+float st=h13(vec3(floor(gl_FragCoord.xy),uSeed+11.));
+E+=vec3(.86,.9,1.)*step(.9986,st)*min(1.,E.g*3.)*.8;
+E*=exp(-D*.9*vec3(.8,1.,1.25));
+E*=smoothstep(1.,.6,length(p));
+o=vec4(sqrt(clamp(E*.5,0.,1.)),clamp(D*.5,0.,1.));
+}`;
+const GALD = `
+uniform vec2 uCen;uniform float uRad,uCI,uPa,uSpin,uGain,uA,uHz,uHd,uTau,uLod,uRe,uBb,uSn,uBq,uBA,uFlip;uniform vec3 uBc,uTn;uniform int uN;uniform sampler2D uG;uniform float uTs;
+void main(){
+vec2 P=(gl_FragCoord.xy-uCen)/uRad;
+float c=cos(uPa),s=sin(uPa);
+float X=(c*P.x+s*P.y)*uFlip,Y=-s*P.x+c*P.y;
+float ci=max(uCI,.03),si=max(sqrt(1.-ci*ci),.02);
+float dA=(-3.*uHz-Y*si)/ci,dB=(3.*uHz-Y*si)/ci;
+dA=max(dA,(Y*ci-1.02)/si);dB=min(dB,(Y*ci+1.02)/si);
+vec3 C=vec3(0.),Tv=vec3(1.),Tb=vec3(1.);
+float cs=cos(uSpin),sn=sin(uSpin);
+if(dB>dA&&abs(X)<1.02){
+float dd=(dB-dA)/float(uN),ld=max(uLod,log2(max(1.,dd*si*uTs*.5)));
+for(int k=0;k<40;k++){if(k>=uN)break;
+float d=dB-(float(k)+.5)*dd;
+float y=Y*ci-d*si,z=Y*si+d*ci;
+vec2 g=vec2(cs*X+sn*y,-sn*X+cs*y);
+vec4 t=textureLod(uG,g*.5+.5,ld);
+vec3 e=t.rgb*t.rgb*2.;
+float fz=exp(-z*z/(uHz*uHz))/(uHz*1.7725),fd=exp(-z*z/(uHd*uHd))/(uHd*1.7725);
+vec3 ab=exp(-t.a*2.*fd*uTau*dd*vec3(.72,1.,1.32));
+C+=Tv*e*fz*dd*(1.+ab)*.5;
+Tv*=ab;
+if(d>0.)Tb=Tv;
+}}
+float qp=sqrt(ci*ci+uBq*uBq*si*si);
+float m=sqrt(X*X+Y*Y/(qp*qp))+.003;
+float Ib=uBA*exp(-uBb*pow(m/uRe,uSn))*smoothstep(1.,.4,length(P));
+vec3 col=(C+Tb*uBc*Ib)*uGain*uTn;
+float a=1.-dot(Tv,vec3(.3333));
+o=vec4(pow(aces(col),vec3(.4545))*uA,a*uA*.85);
+}`;
+
+function prog(src, vs = VS) {
+  const sh = (type, s) => {
+    const o = gl.createShader(type);
+    gl.shaderSource(o, s); gl.compileShader(o);
+    if (!gl.getShaderParameter(o, gl.COMPILE_STATUS) && !gl.isContextLost()) throw new Error(gl.getShaderInfoLog(o));
+    return o;
+  };
+  const p = gl.createProgram();
+  gl.attachShader(p, sh(gl.VERTEX_SHADER, vs));
+  gl.attachShader(p, sh(gl.FRAGMENT_SHADER, HEAD + src));
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(gl.getProgramInfoLog(p));
+  const u = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(p, i), nm = a.name.replace(/\[0\]$/, ''); u[nm] = gl.getUniformLocation(p, a.name); }
+  return {p, u};
+}
+const u1 = (P, n, a) => P.u[n] && gl.uniform1f(P.u[n], a);
+const u2 = (P, n, a, b) => P.u[n] && gl.uniform2f(P.u[n], a, b);
+const u3 = (P, n, v) => P.u[n] && gl.uniform3fv(P.u[n], v);
+const um = (P, n, m) => P.u[n] && gl.uniformMatrix3fv(P.u[n], false, m);
+const ui = (P, n, a) => P.u[n] && gl.uniform1i(P.u[n], a);
+const u4 = (P, n, a, b, c, d) => P.u[n] && gl.uniform4f(P.u[n], a, b, c, d);
+
+let PK, PS, PB, PP, PGB, PGD, skyTex = null, aniso = null, maxTex = 4096;
+const blank = {};
+function texParams(mip, clampS) {
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mip ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, clampS ? gl.CLAMP_TO_EDGE : gl.REPEAT);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  if (mip && aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+}
+function solid(px) {
+  const t = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(px));
+  texParams(false, false);
+  return t;
+}
+function upload(img, clampS) {
+  const t = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+  gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+  gl.pixelStorei(gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, img);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  texParams(true, clampS);
+  if (img.close) img.close();
+  return t;
+}
+function bake(src) {
+  const w = Math.min(4096, maxTex), h = w / 2, t = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  texParams(false, false);
+  const fb = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+  gl.viewport(0, 0, w, h);
+  gl.useProgram(PK.p);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, src);
+  ui(PK, 'uSrc', 0); u2(PK, 'uRes', w, h);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.deleteFramebuffer(fb);
+  gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  texParams(true, false);
+  gl.deleteTexture(src);
+  return t;
+}
+if (gl) {
+  try {
+    [PK, PS, PB, PP, PGB] = [BAKE, SKY, BH, PLANET, GALB].map(s => prog(s));
+    PGD = prog(GALD, QVS);
+    maxTex = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+    aniso = gl.getExtension('EXT_texture_filter_anisotropic');
+    blank.gray = solid([90, 90, 96, 255]); blank.black = solid([0, 0, 0, 255]); blank.clear = solid([0, 0, 0, 0]);
+    gl.useProgram(PP.p);
+    ui(PP, 'uDay', 1); ui(PP, 'uNight', 2); ui(PP, 'uClouds', 3); ui(PP, 'uRing', 4);
+  } catch (e) { console.warn(e); gl = null; }
+}
+if (!gl) body.classList.add('nogl');
+
+/* textures load with real progress; NASA-based maps live next to this page in tex/ */
+let need = true;
+const TX = {};
+function tex(name) {
+  if (TX[name]) return TX[name];
+  const e = TX[name] = {got: 0, size: 0, t: null};
+  e.p = (async () => {
+    const url = 'tex/' + name, shrink = name === 'sky.jpg' && maxTex < 4096;
+    let img;
+    try {
+      const r = await fetch(url);
+      if (!r.ok) throw new Error(r.status);
+      e.size = +r.headers.get('content-length') || 0;
+      let blob;
+      if (r.body && e.size) {
+        const rd = r.body.getReader(), parts = [];
+        for (;;) { const {done, value} = await rd.read(); if (done) break; parts.push(value); e.got += value.length; }
+        blob = new Blob(parts);
+      } else blob = await r.blob();
+      img = await createImageBitmap(blob, Object.assign({premultiplyAlpha: 'none', colorSpaceConversion: 'none'}, shrink ? {resizeWidth: 2048, resizeHeight: 1024, resizeQuality: 'high'} : {}));
+    } catch (err) {
+      img = await new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = url; });
+    }
+    e.got = e.size = 1;
+    if (gl) e.t = upload(img, name.includes('ring'));
+    need = true;
+    return e;
+  })();
+  e.p.catch(() => { e.fail = true; });
+  return e;
+}
+const plFiles = i => Object.values(G[i].pl.tx);
+const plTex = i => gl ? plFiles(i).map(tex) : [];
+const plReady = i => !gl || plTex(i).every(e => e.t);
+function plProgress(i) {
+  const L = plTex(i);
+  return L.reduce((s, e) => s + (e.size ? Math.min(1, e.got / e.size) : 0), 0) / L.length;
+}
+
+/* ---------- state ---------- */
+let W = 0, H = 0, D2 = 1, DG = 1, small = null, bx = 0, by = 0, bf = 400;
+let view = 'void', cur = 0, tr = null, open = false, T = 0, prev = 0, chapterSet = false;
+let mx = 0, my = 0, tmx = 0, tmy = 0, base0 = 80, hovE = 0, hovT = 0, q = 1, skyIn = 0;
+let stars = [], tw = [], far = null;
+const PL = {x: 0, y: 0, R: 100, spin: 0, wx: 0, wy: 0, V: M.id(), rot: M.id(), drag: null, load: 0};
+const SUN = norm([-.62, .45, .64]);
+const sunPx = () => small ? [-W * .04, H * .03] : [W * .03, H * .08];
+
+if (gl) tex('sky.jpg').p.then(e => { skyTex = bake(e.t); need = true; }).catch(() => {});
+
+/* ---------- 2D layer: stars, galaxies, orbit line ---------- */
+function glow(x, y, r, col, al) {
+  if (r < 1 || al <= .002) return;
+  const gr = c.createRadialGradient(x, y, 0, x, y, r);
+  gr.addColorStop(0, rgb(col, al));
+  gr.addColorStop(1, rgb(col, 0));
+  c.globalAlpha = 1; c.fillStyle = gr;
+  c.fillRect(x - r, y - r, 2 * r, 2 * r);
+}
+function makeStars() {
+  const R = mul(99);
+  stars = [];
+  for (let i = 0, n = small ? 260 : 520; i < n; i++) stars.push({x: R() * 3.2 - 1.6, y: R() * 3.2 - 1.6, z: R()});
+}
+function drawStars(dt, vx, vy, v, al) {
+  const f = Math.max(W, H) * .3, streak = v > .15;
+  c.fillStyle = '#fff';
+  if (streak) c.beginPath();
+  for (const s of stars) {
+    const pz = s.z;
+    s.z -= v * dt;
+    const sx = vx + s.x / s.z * f, sy = vy + s.y / s.z * f;
+    if (s.z <= .02 || sx < -60 || sx > W + 60 || sy < -60 || sy > H + 60) {
+      if (s.z < .6) { s.x = Math.random() * 3.2 - 1.6; s.y = Math.random() * 3.2 - 1.6; s.z = 1; }
+      continue;
+    }
+    if (al <= .01) continue;
+    const near = 1 - s.z;
+    c.globalAlpha = Math.min(1, .15 + near) * al;
+    const sz = .7 + near * 1.6;
+    c.fillRect(sx, sy, sz, sz);
+    if (streak) { c.moveTo(vx + s.x / pz * f, vy + s.y / pz * f); c.lineTo(sx, sy); }
+  }
+  if (streak) { c.globalAlpha = Math.min(1, (v - .15) * 1.5); c.strokeStyle = 'rgba(220,230,255,.8)'; c.lineWidth = 1.2; c.stroke(); }
+}
+/* without WebGL: faraway smudges painted on a canvas */
+function buildFar() {
+  if (gl) { far = null; return; }
+  const cv = document.createElement('canvas');
+  cv.width = Math.round(W * D2); cv.height = Math.round(H * D2);
+  const x = cv.getContext('2d'), R = mul(555);
+  x.scale(D2, D2);
+  x.globalCompositeOperation = 'lighter';
+  for (let i = 0, n = small ? 16 : 34; i < n; i++) {
+    const s = 2 + R() ** 2 * 10, hue = R() < .5 ? [255, 228, 200] : [196, 212, 255];
+    x.save(); x.translate(R() * W, R() * H); x.rotate(R() * Math.PI); x.scale(1, .22 + R() * .6);
+    const g = x.createRadialGradient(0, 0, 0, 0, 0, s);
+    g.addColorStop(0, rgb(hue, .6)); g.addColorStop(.25, rgb(hue, .18)); g.addColorStop(1, rgb(hue, 0));
+    x.fillStyle = g; x.beginPath(); x.arc(0, 0, s, 0, TAU); x.fill(); x.restore();
+  }
+  far = cv;
+}
+/* a handful of bright foreground stars: soft core, faint halo, thin diffraction spikes */
+function makeTw() {
+  const R = mul(4242);
+  tw = [];
+  for (let i = 0, n = small ? 6 : 12; i < n; i++) tw.push({x: R() * W, y: R() * H, r: .7 + R() ** 2 * 1.1, a: .55 + R() * .45, f: .3 + R() * .5, p: R() * TAU,
+    c: R() < .35 ? [255, 214, 178] : R() < .5 ? [196, 214, 255] : [255, 250, 244]});
+}
+function drawTw(al) {
+  for (const s of tw) {
+    const a = al * s.a * (.9 + .1 * Math.sin(T * s.f + s.p)), x = s.x - mx * 3, y = s.y - my * 2, L = s.r * 15;
+    if (a <= .01) continue;
+    glow(x, y, s.r * 10, s.c, a * .1);
+    glow(x, y, s.r * 2.4, s.c, a);
+    c.globalAlpha = a * .32;
+    for (const [dx, dy] of [[1, 0], [0, 1]]) {
+      const gr = c.createLinearGradient(x - dx * L, y - dy * L, x + dx * L, y + dy * L);
+      gr.addColorStop(0, rgb(s.c, 0)); gr.addColorStop(.5, rgb(s.c, 1)); gr.addColorStop(1, rgb(s.c, 0));
+      c.fillStyle = gr;
+      c.fillRect(x - dx * L - dy * .4, y - dy * L - dx * .4, dx * 2 * L + dy * .8, dy * 2 * L + dx * .8);
+    }
+  }
+  c.globalAlpha = 1;
+}
+
+/* ---------- the galaxy map (home) ---------- */
+const home = $('home'), nm = $('nm'), gals = $('gals');
+gals.innerHTML = G.map((g, i) => `<button type="button" class="gx" data-i="${i}" aria-label="${g.short}, ${g.gname}"><span><b>${g.short}</b>${g.gname}</span></button>`).join('');
+const MG = G.map((g, i) => {
+  const R = mul(40 + i * 7);
+  return {g, i, el: gals.children[i], spr: null, tex: null, fade: 0, hov: 0, hovT: 0, sp: .7 + R() * .6, ph: R() * TAU, sp0: R() * TAU,
+    bx: 0, by: 0, x: 0, y: 0, dx: 0, dy: 0, ds: 1, da: 0, R: 50, ex: 0, ey: 0};
+});
+let order = MG.slice(), deep = [], mapT = {into: false, back: false, k: 1, e: 1}, NR = null;
+
+function buildSprites(m) {
+  const g = m.g, R = mul(3000 + m.i * 101), h = small ? 130 : 190, S = 2 * h, N = small ? 12000 : 26000;
+  const L = [0, 1, 2].map(() => { const cv = document.createElement('canvas'); cv.width = cv.height = S; const x = cv.getContext('2d'); x.globalCompositeOperation = 'lighter'; return {cv, x}; });
+  let gr = L[0].x.createRadialGradient(h, h, 0, h, h, h * .35);
+  gr.addColorStop(0, rgb(g.core, .9)); gr.addColorStop(.22, rgb(g.core, .35)); gr.addColorStop(1, rgb(g.core, 0));
+  L[0].x.fillStyle = gr; L[0].x.fillRect(0, 0, S, S);
+  gr = L[2].x.createRadialGradient(h, h, 0, h, h, h);
+  gr.addColorStop(0, rgb(g.arm, .2)); gr.addColorStop(1, rgb(g.arm, 0));
+  L[2].x.fillStyle = gr; L[2].x.fillRect(0, 0, S, S);
+  const cols = palette(g);
+  for (let n = 0; n < N; n++) {
+    const [r, th] = place(g, R, n), b = bucket(g, r, R);
+    const rr = r + gs(R) * .03, k = rr < .14 ? 0 : rr < .45 ? 1 : 2, x = L[k].x;
+    x.fillStyle = cols[b];
+    x.globalAlpha = (.3 + R() * .6) * (1 - r * .3);
+    const s = R() < .1 ? 1.8 : 1.1;
+    x.fillRect(h + r * Math.cos(th) * h * .97, h + r * Math.sin(th) * h * .97, s, s);
+  }
+  return L.map(l => l.cv);
+}
+/* paint one galaxy face-on into its own texture, once */
+function bakeGal(m) {
+  const g = m.g.gx, S = small ? 512 : 768, t = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, S, S, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  texParams(false, true);
+  const fb = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+  gl.viewport(0, 0, S, S);
+  gl.useProgram(PGB.p);
+  u2(PGB, 'uRes', S, S);
+  ui(PGB, 'uType', g.type); u1(PGB, 'uM', g.m || 2); u1(PGB, 'uKk', g.k || 3); u1(PGB, 'uBar', g.bar || 0);
+  u1(PGB, 'uSeed', 13 + m.i * 7.3); u1(PGB, 'uHII', g.hii || 0); u1(PGB, 'uBlue', g.blue || 0); u1(PGB, 'uDust', g.dust || 0);
+  u1(PGB, 'uScale', g.scale || 1); u3(PGB, 'uComp', g.comp || [0, 0, 0]);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.deleteFramebuffer(fb);
+  gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.generateMipmap(gl.TEXTURE_2D);
+  texParams(true, true);
+  m.tex = t; m.S = S;
+}
+/* tiny, far-off galaxies scattered across the background, made from the same textures */
+function makeDeep() {
+  const R = mul(2024);
+  deep = [];
+  for (let i = 0, n = small ? 34 : 70; i < n; i++) {
+    const r = R();
+    deep.push({x: R() * W, y: R() * H, r: 3 + r ** 3 * (small ? 10 : 15), m: MG[i % MG.length], ci: .15 + R() * .85, pa: R() * Math.PI, flip: R() < .5 ? -1 : 1,
+      spin: R() * TAU, b: .3 + R() * .45 + r * .3, red: R() * (1 - r)});
+  }
+}
+
+function mapLayout() {
+  const port = W / H <= .75;
+  const cx = W / 2, cy = H / 2, nw = nm.offsetWidth / 2, nh = nm.offsetHeight / 2;
+  const h1 = $('nmh'), fst = h1.firstElementChild;
+  const fr = fst.getBoundingClientRect();
+  NR = {x: fr.left + fr.width / 2, y: fr.top + fr.height * .52, w: fr.width, h: fr.height};
+  /* phones: the name sits in a band across the middle, so the galaxies share the strips above and below it */
+  const tb = cy - nh - 8, bt = cy + nh + 8, bb = H - bt - 8;
+  base0 = port ? Math.min(W * .13, Math.min(tb, bb) * .19) : Math.min(W, H) * .118;
+  const lab = 44, rr = base0 * .62;
+  const yA = Math.max(rr + 6, tb * .26), yB = Math.max(yA + base0 * 1.7, tb - rr - lab);
+  const yD = H - 8 - rr - lab, yC = Math.min(bt + rr + 4, yD - base0 * 1.9);
+  const PH = [[.18, yA], [.5, yA + 10], [.82, yA], [.3, yB], [.7, yB - 6], [.18, yC], [.5, yC + 10], [.82, yC], [.3, yD], [.7, yD - 4]];
+  for (const m of MG) {
+    const g = m.g, i = m.i;
+    m.R = base0 * SZ[i];
+    const sp = Math.sin(g.pa), cp = Math.cos(g.pa), ri = Math.max(g.incl, g.gx.type === 3 ? .7 : .3);
+    m.ex = m.R * Math.sqrt(cp * cp + ri * ri * sp * sp) * .9;
+    m.ey = Math.max(26, m.R * Math.sqrt(sp * sp + ri * ri * cp * cp) * .9);
+    if (port) { m.bx = PH[i][0] * W; m.by = PH[i][1]; }
+    else {
+      const th = -Math.PI / 2 + i * TAU / MG.length, j = mul(77 + i);
+      m.bx = cx + Math.cos(th) * W * .38 + (j() - .5) * W * .03;
+      m.by = cy + Math.sin(th) * H * .36 + (j() - .5) * H * .03;
+      /* keep each galaxy and the label under it clear of the name block */
+      const hx = nw + m.ex * 1.05 + 18, dxn = Math.abs(m.bx - cx) / hx, dyn = Math.abs(m.by - cy) / (nh + m.ey + lab);
+      if (dxn < 1 && dyn < 1) {
+        if (dxn > dyn && hx < W / 2 - m.ex - 8) m.bx = cx + Math.sign(m.bx - cx) * Math.min(hx, W / 2 - m.ex - 8);
+        else if (m.by < cy) m.by = Math.max(m.ey + 6, cy - nh - 10 - m.ey - lab);
+        else m.by = Math.min(H - m.ey - lab, cy + nh + 10 + m.ey);
+      }
+    }
+    m.el.style.width = 2 * m.ex + 'px';
+    m.el.style.height = 2 * m.ey + 'px';
+  }
+  order = MG.slice().sort((a, b) => a.R - b.R);
+}
+
+/* where each galaxy is this frame: drifting, flying in, or zooming past */
+function mapPos(dt, ph) {
+  const into = ph.out > 0, back = ph.inn < 1;
+  const k = into ? ph.out : ph.inn, e = into ? k * k * k : ease(k);
+  const cx = W / 2, cy = H / 2, f = into ? MG[tr.i] : null;
+  mapT = {into, back, k, e};
+  for (const m of MG) {
+    if ((gl ? m.tex : m.spr) && m.fade < 1) m.fade = Math.min(1, m.fade + (reduce ? 1 : dt / .9));
+    m.hov += (m.hovT - m.hov) * Math.min(1, reduce ? 1 : dt * 6);
+    const dep = m.R / base0;
+    let x = m.bx + (reduce ? 0 : Math.sin(T * .13 * m.sp + m.ph) * W * .008) + mx * dep * 14;
+    let y = m.by + (reduce ? 0 : Math.cos(T * .1 * m.sp + m.ph) * H * .01) + my * dep * 10;
+    let s = 1, a = m.fade;
+    m.x = x; m.y = y;
+    if (into) {
+      if (m === f) { x += (bx - x) * e; y += (by - y) * e; s = 1 + 8 * e; a *= 1 - k * k; }
+      else { x = cx + (x - cx) * (1 + 1.4 * e); y = cy + (y - cy) * (1 + 1.4 * e); s = 1 + .4 * e; a *= (1 - k) ** 2; }
+    } else if (back) {
+      const o = 1 + 1.3 * (1 - e);
+      x = cx + (x - cx) * o; y = cy + (y - cy) * o; s = 1 + .5 * (1 - e); a *= Math.min(1, k * 1.5);
+    }
+    m.dx = x; m.dy = y; m.ds = s; m.da = a;
+    m.el.style.transform = `translate(${(m.x - m.ex).toFixed(1)}px,${(m.y - m.ey).toFixed(1)}px)`;
+  }
+}
+
+function drawMapGal(m) {
+  if (!m.spr || m.da <= .003) return;
+  const g = m.g, R = m.R * m.ds * (1 + .07 * m.hov), flip = m.i % 2 ? -1 : 1, sp = [.16, .11, .08];
+  c.save(); c.translate(m.dx, m.dy); c.rotate(g.pa); c.scale(flip, g.incl);
+  for (let k = 0; k < 3; k++) {
+    c.save(); c.rotate(-T * sp[k] * g.spin);
+    c.globalAlpha = Math.min(1, m.da * (.82 + .18 * m.hov));
+    c.drawImage(m.spr[k], -R, -R, 2 * R, 2 * R);
+    c.restore();
+  }
+  c.restore();
+}
+
+function drawMap(dt, ph, v, vx, vy) {
+  const {into, back, k, e} = mapT;
+  const cx = W / 2, cy = H / 2, mn = Math.min(W, H);
+  const nameA = into ? 1 - k : back ? e : 1, pulse = 1 + .06 * Math.sin(T * .8);
+  if (far) { c.globalAlpha = nameA * .9; c.drawImage(far, -mx * 6, -my * 4, W, H); }
+  glow(cx, cy, mn * .46 * pulse, [130, 160, 255], .07 * nameA);
+  glow(cx, cy, mn * .2 * pulse, [255, 236, 220], .045 * nameA);
+  drawTw(nameA);
+  drawRing(nameA);
+  drawStars(dt, vx, vy, v, .6);
+  if (!gl) for (const m of order) drawMapGal(m);
+}
+
+/* a thin orbit around my name, with a little moon riding it */
+function drawRing(a) {
+  if (!NR || a <= .01 || !NR.w) return;
+  const rx = NR.w * .62 + 30, ry = NR.h * .4, rot = -.05, t = T * .32 + 2;
+  const ox = NR.x - mx * 3, oy = NR.y - my * 2;
+  c.save(); c.translate(ox, oy); c.rotate(rot);
+  const g = c.createLinearGradient(-rx, 0, rx, 0);
+  g.addColorStop(0, 'rgba(160,185,255,0)'); g.addColorStop(.3, 'rgba(160,185,255,.5)');
+  g.addColorStop(.7, 'rgba(255,214,190,.42)'); g.addColorStop(1, 'rgba(255,214,190,0)');
+  c.strokeStyle = g; c.lineWidth = 1;
+  c.globalAlpha = a; c.beginPath(); c.ellipse(0, 0, rx, ry, 0, 0, TAU); c.stroke();
+  c.globalAlpha = a * .35; c.beginPath(); c.ellipse(0, 0, rx * 1.1, ry * 1.16, .04, 0, TAU); c.stroke();
+  c.restore();
+  const px = Math.cos(t) * rx, py = Math.sin(t) * ry, cr = Math.cos(rot), sr = Math.sin(rot);
+  const X = ox + px * cr - py * sr, Y = oy + px * sr + py * cr, f = .75 + .25 * Math.sin(t);
+  glow(X, Y, 18 * f, [255, 222, 196], a * .45); glow(X, Y, 4.5 * f, [255, 255, 255], a);
+  c.globalAlpha = 1;
+}
+
+/* the orbit, drawn through the same camera as the planet: faint path, a short trail, a pulse ring */
+function drawOrbit() {
+  const S = SCN, pl = G[cur].pl, al = S.al * (1 - S.e) ** 2;
+  if (al <= .01) return;
+  const cs = Math.cos(S.psi) * S.ms, sn = Math.sin(S.psi) * S.ms;
+  const cam = (x, y) => {
+    const dx = x - S.ox, dy = y - S.oy;
+    const X = S.px0 + dx * cs - dy * sn, Y = S.py0 + dx * sn + dy * cs;
+    return [S.pvx + (X - S.pvx) * S.sys, S.pvy + (Y - S.pvy) * S.sys];
+  };
+  const hx = pl.ring ? pl.ext * .9 : 1.08;
+  c.save();
+  c.beginPath(); c.rect(0, 0, W, H); c.arc(PL.x, PL.y, PL.R * hx + 3, 0, TAU);
+  if (S.si > .05) { c.moveTo(S.sx + S.sr * 1.04, S.sy); c.arc(S.sx, S.sy, S.sr * 1.04, 0, TAU); }
+  c.clip('evenodd');
+  c.lineWidth = 1; c.strokeStyle = '#cfdcff';
+  const n = 120;
+  let q = orbPos(0), pp = cam(q.x, q.y);
+  for (let j = 1; j <= n; j++) {
+    const t = j / n * TAU, o = orbPos(t), np = cam(o.x, o.y);
+    let d = ((Z.th - t) % TAU + TAU) % TAU;
+    const trail = d < 1.1 ? (1 - d / 1.1) ** 1.5 : 0;
+    c.globalAlpha = al * ((o.z > 0 ? .2 : .1) + .5 * trail);
+    c.beginPath(); c.moveTo(pp[0], pp[1]); c.lineTo(np[0], np[1]); c.stroke();
+    pp = np;
+  }
+  c.restore();
+  const ra = al * (open ? 0 : .3 + .25 * Z.hov);
+  if (ra > .01) {
+    const pr = reduce ? 0 : (T * .55) % 1;
+    c.strokeStyle = '#fff'; c.lineWidth = 1;
+    c.globalAlpha = ra * (1 - pr);
+    c.beginPath(); c.arc(PL.x, PL.y, PL.R * hx + 6 + pr * 16, 0, TAU); c.stroke();
+  }
+  c.globalAlpha = 1;
+}
+
+/* ---------- planet: the star system, the zoom, dragging ---------- */
+const cap = $('cap'), panel = $('panel'), hit = $('hit'), loadEl = $('load'), press = $('press');
+/* every chapter's star is its own kind: size (k), color, spots (sp, band), granules (gs), limb darkening (lx),
+   flame tongues (pr), corona streamers (cor), spikes (spk), brightness (br), plus a ring nebula, jets or a partner star */
+const STARS = [
+  {name: 'the Sun', kind: 'our good old yellow Sun, sunspots, flares and all', c: [1, .85, .6], k: 1, sp: .75, band: 1, gs: 11, lx: .55, pr: .3, cor: .5, spk: .7, br: 1.25,
+   rot: .07, boil: 1, rays: .35, flick: .03, flare: {p: 11, s: .7}},
+  {name: 'Fletch', kind: 'a puffy orange giant that slowly breathes in and out, with bubbles the size of planets', c: [1, .6, .3], k: 1.6, sp: .2, band: 0, gs: 4.5, lx: .95, pr: .12, cor: .3, spk: .45, br: 1.3,
+   rot: .025, boil: .45, rays: .3, flick: .02, pulse: {a: .045, w: .9}},
+  {name: 'Laurel', kind: 'a golden star that just can\'t stop throwing tongues of fire', c: [1, .8, .46], k: 1.05, sp: .3, band: 1, gs: 9, lx: .6, pr: 1.5, cor: .8, spk: .55, br: 1.5,
+   rot: .06, boil: 1.2, rays: .4, flick: .04},
+  {name: 'Seedfire', kind: 'a blue-white star, the hottest one on this whole map', c: [.62, .78, 1], k: .75, sp: 0, band: 0, gs: 0, lx: .3, pr: 0, cor: .35, spk: 1.7, br: 2.6,
+   rays: .9, flick: .05},
+  {name: 'Ruble & Som', kind: 'two stars stuck orbiting each other, kind of like two currencies', c: [1, .86, .62], k: .95, sp: .35, band: 1, gs: 10, lx: .55, pr: .2, cor: .4, spk: .7, br: 1.35,
+   rot: .08, boil: 1, rays: .3, flick: .03, comp: {d: 2.7, r: .42, c: [1, .52, .28]}},
+  {name: 'Gavel', kind: 'a little red dwarf, covered in dark starspots and always throwing flares', c: [1, .42, .28], k: .6, sp: 1, band: 0, gs: 7, lx: .85, pr: .45, cor: .25, spk: .35, br: 1.3,
+   rot: .2, boil: 1, rays: .25, flick: .04, flare: {p: 6.5, s: 1.3}},
+  {name: 'Endgame', kind: 'a white dwarf, what\'s left after a star\'s endgame, sitting inside the glowing ring it threw off', c: [.86, .92, 1], k: .3, sp: 0, band: 0, gs: 0, lx: .3, pr: 0, cor: 0, spk: 1.2, br: 3, neb: 9,
+   rays: .5, flick: .06},
+  {name: 'Floodlight', kind: 'a white-gold star as bright as stadium floodlights', c: [1, .96, .84], k: 1.2, sp: .2, band: 1, gs: 12, lx: .5, pr: .3, cor: 1, spk: 1.1, br: 1.6,
+   rot: .06, boil: 1, rays: 1.2, flick: .04},
+  {name: 'Gunner', kind: 'a pulsar: a dead star only about 20 km wide, spinning hundreds of times a second and firing beams like a cannon (slowed way down here so you can see it)', c: [.78, .86, 1], k: .2, sp: 0, band: 0, gs: 0, lx: .3, pr: 0, cor: .15, spk: .9, br: 3,
+   rays: .2, puls: 1},
+  {name: 'Ember', kind: 'a baby star still wrapped in its dust disk, flickering and firing jets out of its poles', c: [1, .56, .3], k: .9, sp: .2, band: 0, gs: 6, lx: .7, pr: .2, cor: .3, spk: .3, br: 1.4, jet: 1,
+   rot: .1, boil: .8, rays: .2, flick: .22}
+];
+/* everything that moves on a star this frame: breathing, flicker, flares and the pulsar's beams.
+   The pulsar spins about PUL.A, tipped only a little away from us, with its magnetic axis PUL.al off it. That
+   tilt is so much bigger than the spin axis' that the beams stay long and turn steadily all the way round,
+   like a lighthouse, and flash once a turn as one swings closest to us (z runs from zr[0] to zr[1]) */
+const PUL = {w: TAU * 1.25, al: 1.15, A: [Math.sin(.3) * Math.cos(1.75), Math.sin(.3) * Math.sin(1.75), Math.cos(.3)],
+  zr: [Math.cos(1.15 + .3), Math.cos(1.15 - .3)]};
+function starDyn(st) {
+  const d = {rad: 1, bri: 1, fl: [1, 0, 0, .16], m: [0, 0, 1], flash: 0};
+  if (st.pulse) { d.rad += st.pulse.a * Math.sin(T * st.pulse.w); d.bri += st.pulse.a * 3 * Math.sin(T * st.pulse.w + .6); }
+  if (st.flick) d.bri *= 1 + st.flick * (Math.sin(T * 2.3) + .7 * Math.sin(T * 3.7 + 1) + .5 * Math.sin(T * 6.1 + 2)) / 2.2;
+  if (st.flare) {
+    const p = st.flare.p, t = T + 3, n = Math.floor(t / p), ph = t - n * p;
+    const f = ph < .3 ? ph / .3 : Math.exp(-(ph - .3) * 1.5), a = ((Math.sin(n * 12.9898 + p) * 43758.5453) % 1 + 1) % 1 * TAU;
+    d.fl = [Math.cos(a), Math.sin(a), f * st.flare.s, .16];
+  }
+  if (st.puls) {
+    const A = PUL.A, l = Math.hypot(A[0], A[1]), e1 = [A[1] / l, -A[0] / l, 0];
+    const e2 = [A[1] * e1[2] - A[2] * e1[1], A[2] * e1[0] - A[0] * e1[2], A[0] * e1[1] - A[1] * e1[0]];
+    const ph = T * PUL.w, ca = Math.cos(PUL.al), sa = Math.sin(PUL.al);
+    d.m = [0, 1, 2].map(k => A[k] * ca + (e1[k] * Math.cos(ph) + e2[k] * Math.sin(ph)) * sa);
+    d.flash = .8 * Math.min(1, Math.max(0, (d.m[2] - PUL.zr[0]) / (PUL.zr[1] - PUL.zr[0]))) ** 100;
+  }
+  return d;
+}
+const ORB = {sx: 0, sy: 0, a: 1, k: .3, rl: -.2, D: 5, r0: 30, rs: 36, cr: 0};
+const CL = {x: 0, y: 0, R: 100};
+const Z = {k: 0, e: 0, th: .35, hov: 0, hovT: 0};
+const ZIN = 1.8, ZOUT = 1.5, TH0 = .35;
+let SCN = null;
+/* where the planet sits on its orbit: screen position, depth scale and the direction to its star */
+function orbPos(th) {
+  const u = Math.cos(th) * ORB.a, w = Math.sin(th) * ORB.a;
+  const X = u, Y = w * ORB.k, Zd = -w * Math.sqrt(1 - ORB.k * ORB.k);
+  const c1 = Math.cos(ORB.rl), s1 = Math.sin(ORB.rl), Xr = X * c1 - Y * s1, Yr = X * s1 + Y * c1;
+  const f = ORB.D / (ORB.D - Zd);
+  return {x: ORB.sx + Xr * f, y: ORB.sy - Yr * f, f, z: Zd, L: norm([-Xr, -Yr, -Zd])};
+}
+function slerp(a, b, t) {
+  let d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  if (d < -.995) { b = norm([b[0], b[1] + .15, b[2]]); d = a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+  if (d > .9995) return norm([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]);
+  const w = Math.acos(clamp(d, -1, 1)), sw = Math.sin(w), p = Math.sin((1 - t) * w) / sw, r = Math.sin(t * w) / sw;
+  return norm([a[0] * p + b[0] * r, a[1] * p + b[1] * r, a[2] * p + b[2] * r]);
+}
+function planLayout() {
+  const pl = G[cur].pl, hx = pl.ring ? pl.ext : 1.06;
+  if (small) {
+    const top = 74, bot = H - 84 - (cap.offsetHeight || 190) - 64;
+    ORB.a = Math.min(W * .38, (bot - top) * .9); ORB.k = .5; ORB.rl = -.14;
+    ORB.sx = W / 2; ORB.sy = top + (bot - top) * .56;
+    ORB.r0 = clamp(Math.min(W, H) * .065, 20, 30);
+    ORB.cr = 0;
+    const vh0 = pl.ring ? 1.3 : 1.04;
+    CL.R = Math.min(W * .3, H * .16, (W / 2 - 14) / hx);
+    CL.x = W / 2; CL.y = 70 + CL.R * vh0 + 6;
+    const pt = Math.round(CL.y + CL.R * vh0 + 12);
+    panel.style.cssText = `top:${pt}px;bottom:auto;max-height:${H - pt - 80}px`;
+  } else {
+    ORB.cr = Math.max(W * .05, 20) + Math.min(400, W * .3);
+    const left = ORB.cr + 40;
+    ORB.a = Math.min((W - left) / 2 - 70, H * .62); ORB.k = .3; ORB.rl = -.2;
+    ORB.sx = left + (W - left) / 2; ORB.sy = H * .5;
+    ORB.r0 = clamp(Math.min(W, H) * .05, 24, 46);
+    const pw = Math.round(Math.min(600, W * .46)), pr = Math.round(Math.max(W * .04, 24)), pleft = W - pr - pw, lw = pleft - 24;
+    CL.R = Math.min(H * .34 * (pl.ring ? 1 : pl.size), lw * .45 / hx);
+    CL.x = lw * .5 + 6 + CL.R * .3; CL.y = H * .52;
+    panel.style.cssText = `left:${pleft}px;width:${pw}px`;
+  }
+  ORB.D = ORB.a * 4.5; ORB.rs = ORB.r0 * 1.2 * STARS[cur].k;
+}
+function resetPlanet(i) {
+  const pl = G[i].pl;
+  PL.spin = pl.s0; PL.V = M.id(); PL.wx = PL.wy = 0;
+  PL.load = plReady(i) ? 1 : 0;
+  Z.k = Z.e = 0; Z.th = TH0; Z.hov = Z.hovT = 0;
+}
+/* one camera for the whole move: it closes in on the planet and swings round to its day side,
+   while the star slides out of frame and the light it casts follows */
+function plScene(ph) {
+  const pl = G[cur].pl, e = Z.e, o = orbPos(Z.th);
+  const r0 = ORB.r0 * (pl.ring ? .8 : Math.sqrt(pl.size)) * o.f;
+  const sz = Math.pow(CL.R / r0, e);
+  const px = o.x + (CL.x - o.x) * e, py = o.y + (CL.y - o.y) * e;
+  const L = slerp(o.L, SUN, e);
+  let psi = Math.atan2(-L[1], L[0]) - Math.atan2(-o.L[1], o.L[0]);
+  psi = ((psi + Math.PI) % TAU + TAU) % TAU - Math.PI;
+  const ms = sz * (1 + 1.5 * e * e);
+  const dx = ORB.sx - o.x, dy = ORB.sy - o.y, cs = Math.cos(psi) * ms, sn = Math.sin(psi) * ms;
+  let sx = px + dx * cs - dy * sn, sy = py + dx * sn + dy * cs, R = r0 * sz, sr = ORB.rs * (1 + 1.2 * e);
+  let sys = 1, al = 1;
+  if (ph.out > 0) { sys = 1 - .7 * ph.out ** 2; al = 1 - ph.out; }
+  else if (ph.inn < 1) { sys = .05 + .95 * ease(ph.inn); al = Math.min(1, ph.inn * 2.2); }
+  const pvx = e < .5 ? ORB.sx : px, pvy = e < .5 ? ORB.sy : py;
+  const S = {e, L, psi, ms, sys, al, pvx, pvy, ox: o.x, oy: o.y, px0: px, py0: py,
+    px: pvx + (px - pvx) * sys, py: pvy + (py - pvy) * sys, R: R * sys,
+    sx: pvx + (sx - pvx) * sys, sy: pvy + (sy - pvy) * sys, sr: sr * sys,
+    si: 1 - clamp((e - .5) / .4, 0, 1), sf: clamp((L[2] + .15) / .3, 0, 1), glare: clamp((e - .45) / .55, 0, 1) ** 2};
+  return S;
+}
+function stepPlanet(dt) {
+  const pl = G[cur].pl;
+  if (!PL.drag && (PL.wx || PL.wy)) {
+    PL.V = M.mul(M.mul(M.y(PL.wx * dt), M.x(PL.wy * dt)), PL.V);
+    const d = Math.exp(-dt * 2.4);
+    PL.wx *= d; PL.wy *= d;
+    if (Math.abs(PL.wx) + Math.abs(PL.wy) < .002) PL.wx = PL.wy = 0;
+  }
+  if (!PL.drag && !reduce) PL.spin -= pl.rot * dt;
+  ortho(PL.V);
+  const pitch = pl.pitch + (reduce ? 0 : pl.amp * Math.sin(T * .05));
+  PL.rot = M.mul(M.y(PL.spin), M.mul(M.mul(M.x(-pitch), M.z(-pl.tilt)), M.t(PL.V)));
+  if (!(tr && tr.from === 'pl' && !tr.sw)) {
+    const tg = open ? 1 : 0;
+    Z.k = reduce ? tg : clamp(Z.k + (tg ? dt / ZIN : -dt / ZOUT), 0, 1);
+    const k = Z.k;
+    Z.e = k * k * k * (k * (k * 6 - 15) + 10);
+    Z.hov += (Z.hovT - Z.hov) * Math.min(1, dt * 4);
+    if (!reduce) Z.th += .09 * dt * (1 - Z.hov) * (1 - Z.e) ** 2;
+    /* the story shows once the camera is mostly there, the caption once it has pulled back */
+    const sh = open && Z.k >= .55, cz = !open && Z.k > .3;
+    if (sh !== body.classList.contains('shown')) {
+      body.classList.toggle('shown', sh);
+      if (sh) { media(); if (wantFocus === panel) { wantFocus = null; panel.focus({preventScroll: true}); } }
+    }
+    if (cz !== body.classList.contains('cz')) {
+      body.classList.toggle('cz', cz);
+      if (!cz && wantFocus === press) { wantFocus = null; press.focus({preventScroll: true}); }
+    }
+  }
+  const ready = plReady(cur);
+  PL.load += ((ready ? 1 : 0) - PL.load) * (reduce ? 1 : Math.min(1, dt * 2.5));
+  const msg = ready ? '' : `Loading ${pl.name}… ${Math.min(99, Math.round(plProgress(cur) * 100))}%`;
+  if (loadEl.textContent !== msg) loadEl.textContent = msg;
+}
+/* the "press the planet" label rides along under the planet */
+function placePress() {
+  const pl = G[cur].pl, vh = PL.R * (pl.ring ? Math.max(1.05, pl.ext * .5) : 1.08) + 14;
+  const w = press.offsetWidth, h = press.offsetHeight;
+  const bottom = small ? H - 84 - cap.offsetHeight - 8 : H - 92;
+  let x = PL.x - w / 2, y = PL.y + vh;
+  if (y + h > bottom) y = PL.y - vh - h;
+  x = clamp(x, small ? 12 : ORB.cr + 16, W - w - 12);
+  press.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+}
+const onPlanet = (x, y) => Math.hypot(x - PL.x, y - PL.y) < Math.max(open ? 0 : 26, PL.R * (G[cur].pl.ring ? G[cur].pl.ext * (open ? .8 : .9) : open ? 1.06 : 1.3));
+hit.addEventListener('pointerdown', e => {
+  if (!onPlanet(e.clientX, e.clientY)) return;
+  hit.setPointerCapture(e.pointerId);
+  PL.drag = {id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now(), moved: false};
+  PL.wx = PL.wy = 0;
+});
+hit.addEventListener('pointermove', e => {
+  const d = PL.drag, on = onPlanet(e.clientX, e.clientY);
+  hit.style.cursor = d ? (open ? 'grabbing' : 'pointer') : on ? (open ? 'grab' : 'pointer') : '';
+  if (!open && e.pointerType !== 'touch') { const h = on ? 1 : 0; if (Z.hovT !== h) { Z.hovT = h; press.classList.toggle('hot', !!h); } }
+  if (!d || d.id !== e.pointerId) return;
+  const now = performance.now(), dt = Math.max(8, now - d.t) / 1000;
+  if (!d.moved && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) > 6) d.moved = true;
+  if (d.moved && open) {
+    const ax = (e.clientX - d.x) / PL.R, ay = (e.clientY - d.y) / PL.R;
+    PL.V = M.mul(M.mul(M.y(ax), M.x(ay)), PL.V);
+    PL.wx = PL.wx * .5 + ax / dt * .5; PL.wy = PL.wy * .5 + ay / dt * .5;
+    need = true;
+  }
+  d.x = e.clientX; d.y = e.clientY; d.t = now;
+});
+hit.addEventListener('pointerleave', () => { Z.hovT = 0; press.classList.remove('hot'); });
+const release = e => {
+  const d = PL.drag;
+  if (!d || d.id !== e.pointerId) return;
+  PL.drag = null;
+  if (!open) { if (!d.moved && !tr && view === 'pl') setOpen(true); return; }
+  if (performance.now() - d.t > 90 || reduce) PL.wx = PL.wy = 0;
+};
+hit.addEventListener('pointerup', release);
+hit.addEventListener('pointercancel', release);
+press.addEventListener('pointerenter', () => { Z.hovT = 1; });
+press.addEventListener('pointerleave', () => { Z.hovT = 0; });
+
+panel.addEventListener('pointermove', e => {
+  const r = panel.getBoundingClientRect();
+  panel.style.setProperty('--gx', (e.clientX - r.left) + 'px'); panel.style.setProperty('--gy', (e.clientY - r.top) + 'px');
+});
+panel.addEventListener('pointerleave', () => { panel.style.removeProperty('--gx'); panel.style.removeProperty('--gy'); });
+const vids = [...panel.querySelectorAll('video')];
+for (const v of vids) v.addEventListener('click', () => { v.paused ? v.play().catch(() => {}) : v.pause(); });
+function media() {
+  for (const v of vids) {
+    const on = open && body.classList.contains('shown') && !reduce && !!v.closest('.ch.on');
+    if (on) { if (v.paused) v.play().catch(() => {}); } else if (!v.paused) v.pause();
+  }
+}
+let wantFocus = null;
+function setOpen(v) {
+  if (open === v) return;
+  open = v;
+  body.classList.toggle('open', v);
+  if (!v) body.classList.remove('shown');
+  press.setAttribute('aria-expanded', v);
+  Z.hovT = 0; press.classList.remove('hot');
+  $('phint').textContent = v ? 'Drag the planet to spin it' : `${G[cur].pl.name}, circling ${STARS[cur].name}`;
+  wantFocus = v ? panel : null;
+  if (v) { panel.scrollTop = 0; sheet.scrollTop = 0; SK.mode = 0; SK.t = 0; SK.hold = 2.2; SK.user = 0; }
+  media();
+  if (v && view === 'pl') $('live').textContent = `Flying in to ${G[cur].pl.name}.`;
+  need = true;
+}
+function closePl(refocus) {
+  setOpen(false);
+  if (refocus) wantFocus = press;
+}
+
+/* the paper: pages that scroll by themselves, like someone skimming it */
+const sheet = $('sheet'), pgn = $('pgn');
+sheet.innerHTML = Array.from({length: 12}, (_, k) => `<img src="paper/p${String(k + 1).padStart(2, '0')}.jpg" alt="Page ${k + 1} of my draft" width="760" height="983" loading="lazy" decoding="async">`).join('');
+const SK = {t: 0, mode: 0, y0: 0, y1: 0, dur: 1, hold: 2.2, user: 0};
+function skim(dt) {
+  if (!open || reduce || G[cur].id !== 'research' || tr || !body.classList.contains('shown')) return;
+  if (SK.user > 0) { SK.user -= dt; return; }
+  const max = sheet.scrollHeight - sheet.clientHeight;
+  if (max <= 0) return;
+  SK.t += dt;
+  if (SK.mode === 0) {
+    const atEnd = sheet.scrollTop >= max - 2;
+    if (SK.t > (atEnd ? 2.6 : SK.hold)) {
+      SK.mode = 1; SK.t = 0; SK.y0 = sheet.scrollTop;
+      SK.y1 = atEnd ? 0 : Math.min(max, SK.y0 + sheet.clientHeight * (.5 + Math.random() * .55));
+      SK.dur = atEnd ? 1.8 : .8 + Math.random() * .6;
+    }
+  } else {
+    const k = Math.min(1, SK.t / SK.dur), e = k < .5 ? 4 * k * k * k : 1 - (2 - 2 * k) ** 3 / 2;
+    sheet.scrollTop = SK.y0 + (SK.y1 - SK.y0) * e;
+    if (k >= 1) { SK.mode = 0; SK.t = 0; SK.hold = .45 + Math.random() * 1.2; }
+  }
+}
+const takeOver = () => { SK.user = 6; SK.mode = 0; SK.t = 0; };
+for (const ev of ['wheel', 'pointerdown', 'touchstart', 'keydown']) sheet.addEventListener(ev, takeOver, {passive: true});
+sheet.addEventListener('scroll', () => {
+  const im = sheet.firstElementChild, h = im ? im.offsetHeight + 14 : 1;
+  const p = clamp(Math.floor((sheet.scrollTop + sheet.clientHeight * .4) / h) + 1, 1, 12);
+  const t = `Partial draft · page ${p} of 12`;
+  if (pgn.textContent !== t) pgn.textContent = t;
+}, {passive: true});
+
+/* photos open larger */
+const lb = $('lb'), lbi = $('lbi');
+panel.addEventListener('click', e => {
+  const b = e.target.closest('.ph');
+  if (!b || !lb.showModal) return;
+  const im = b.querySelector('img');
+  lbi.src = im.currentSrc || im.src; lbi.alt = im.alt;
+  lb.showModal();
+});
+$('lbx').addEventListener('click', () => lb.close());
+lb.addEventListener('click', e => { if (e.target === lb) lb.close(); });
+
+/* ---------- rendering ---------- */
+function phase() {
+  if (!tr) return {sc: view, out: 0, inn: 1};
+  if (!tr.sw) return {sc: tr.from, out: tr.d1 ? Math.min(1, tr.t / tr.d1) : 1, inn: 1};
+  return {sc: tr.to, out: 0, inn: tr.d2 ? Math.min(1, (tr.t - tr.d1) / tr.d2) : 1};
+}
+function warp(ph) {
+  if (!tr) return .012;
+  const near = (tr.from === 'bh' && tr.to === 'pl') || (tr.from === 'pl' && tr.to === 'bh' && tr.i === cur);
+  const amp = near ? 1.5 : 2.6;
+  return ph.out > 0 ? .012 + amp * ph.out ** 3 : .012 + amp * (1 - ph.inn) ** 2;
+}
+function use(P, gain, fade, exp, rot) {
+  gl.useProgram(P.p);
+  u2(P, 'uRes', gc.width, gc.height);
+  u1(P, 'uSkyGain', gain * skyIn); u1(P, 'uFade', fade); u1(P, 'uExp', exp);
+  um(P, 'uSkyRot', rot);
+}
+function bindT(unit, t) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); }
+
+function glMap(ph, s) {
+  const {into, back, k, e} = mapT;
+  use(PS, 6.5, into ? 1 - .6 * k : back ? .4 + .6 * e : 1, 1, M.z(.5));
+  um(PS, 'uCam', basis(dirOf(.3 + T * .004 + mx * .03, -.05 - my * .02), 0));
+  u1(PS, 'uF', Math.max(W, H) * .8 * s * (into ? 1 + 1.3 * e : back ? 1 + .9 * (1 - e) : 1));
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  gl.useProgram(PGD.p);
+  ui(PGD, 'uG', 5);
+  const cx = W / 2, cy = H / 2, da = into ? (1 - k) ** 2 : back ? Math.min(1, k * 1.5) : 1, dz = into ? 1 + 1.4 * e : back ? 1 + 1.3 * (1 - e) : 1;
+  for (const d of deep) {
+    if (!d.m.tex) continue;
+    const x = cx + (d.x - mx * 4 - cx) * dz, y = cy + (d.y - my * 3 - cy) * dz;
+    const t = d.red;
+    drawGal(d.m, x, y, d.r * (into ? 1 + .3 * e : 1), {a: da * d.m.fade, gain: d.b, ci: d.ci, pa: d.pa, flip: d.flip, spin: d.spin, n: 5, tint: [1, 1 - .2 * t, 1 - .38 * t]});
+  }
+  for (const m of order) {
+    if (!m.tex || m.da <= .003) continue;
+    drawGal(m, m.dx, m.dy, m.R * m.ds * (1 + .06 * m.hov), {a: m.da, gain: 1.15 * (1 + .35 * m.hov), ci: m.g.incl, pa: m.g.pa, flip: m.i % 2 ? -1 : 1,
+      spin: m.sp0 + T * .045 * m.g.spin, n: small ? 22 : 28, tint: [1, 1, 1]});
+  }
+  gl.disable(gl.BLEND);
+}
+/* one galaxy on screen: center, radius in CSS pixels */
+function drawGal(m, x, y, R, o) {
+  const g = m.g.gx, cw = gc.width, ch = gc.height, s = cw / W;
+  const X = x * s, Y = (H - y) * s, Rp = R * s, e = Rp * 1.04;
+  if (X + e < 0 || X - e > cw || Y + e < 0 || Y - e > ch) return;
+  u4(PGD, 'uQ', (X - e) / cw * 2 - 1, (Y - e) / ch * 2 - 1, (X + e) / cw * 2 - 1, (Y + e) / ch * 2 - 1);
+  u2(PGD, 'uCen', X, Y); u1(PGD, 'uRad', Rp);
+  u1(PGD, 'uCI', o.ci); u1(PGD, 'uPa', -o.pa); u1(PGD, 'uFlip', o.flip); u1(PGD, 'uSpin', o.spin);
+  u1(PGD, 'uGain', o.gain); u1(PGD, 'uA', Math.min(1, o.a)); u3(PGD, 'uTn', o.tint);
+  u1(PGD, 'uHz', g.hz || .035); u1(PGD, 'uHd', g.hd || .014); u1(PGD, 'uTau', g.tau || 0);
+  u1(PGD, 'uLod', Math.log2(Math.max(1, m.S / 2 / Rp))); u1(PGD, 'uTs', m.S);
+  const n = g.n || 2;
+  u1(PGD, 'uRe', g.re || .05); u1(PGD, 'uBb', 2 * n - 1 / 3); u1(PGD, 'uSn', 1 / n); u1(PGD, 'uBq', g.bq || .7); u1(PGD, 'uBA', g.bA || 4);
+  u3(PGD, 'uBc', g.bc || [1, .85, .66]);
+  ui(PGD, 'uN', o.n);
+  bindT(5, m.tex);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+}
+function glBH(ph, s) {
+  const dk = G[cur].disk;
+  let dist = 24 - 2.2 * hovE, fade = 1;
+  if (ph.out > 0) {
+    const k = ph.out;
+    if (tr.to === 'pl') { dist -= 16 * k * k * k; fade = 1 - clamp((k - .5) / .5, 0, 1) ** 2; }
+    else { dist += 120 * k * k * k; fade = 1 - k * k; }
+  } else if (ph.inn < 1) {
+    const k = ph.inn, e = ease(k);
+    if (tr.from === 'pl') { dist += 34 * (1 - e); fade = Math.min(1, k * 2.2); }
+    else { dist += 120 * (1 - e) ** 1.6; fade = Math.min(1, .3 + k * 1.6); }
+  }
+  const el = dk.el + my * .025, az = dk.az + T * .01 + mx * .06;
+  const cp = [dist * Math.cos(el) * Math.sin(az), dist * Math.sin(el), dist * Math.cos(el) * Math.cos(az)];
+  use(PB, 4, fade, 1.05, M.mul(M.x(dk.sky[1]), M.y(dk.sky[0])));
+  u3(PB, 'uCam', cp); um(PB, 'uBasis', basis([-cp[0], -cp[1], -cp[2]], dk.roll));
+  u2(PB, 'uC', bx * s, (H - by) * s); u1(PB, 'uF', bf * s);
+  u1(PB, 'uT', T); u1(PB, 'uRin', 3); u1(PB, 'uRout', dk.rout);
+  u1(PB, 'uDisk', 2.4 * (1 + .25 * hovE)); u1(PB, 'uGlow', .045);
+  u3(PB, 'uHot', dk.hot); u3(PB, 'uCool', dk.cool);
+}
+function glPl(ph, s) {
+  const g = G[cur], pl = g.pl, S = SCN, st = STARS[cur], sc = st.c, sp = sunPx();
+  use(PP, 3.4, S.al, pl.exp, M.mul(M.x(g.disk.sky[1] * .7 + .4), M.y(g.disk.sky[0] + 1.7)));
+  um(PP, 'uBg', basis(dirOf(T * .005 + S.e * .22, .08 + S.e * .05), 0));
+  u1(PP, 'uBgF', Math.max(W, H) * .85 * s * (1 + .45 * S.e));
+  u2(PP, 'uC', S.px * s, (H - S.py) * s); u1(PP, 'uR', S.R * s);
+  um(PP, 'uRot', PL.rot); u3(PP, 'uSun', S.L);
+  u2(PP, 'uSunPx', sp[0] * s, (H - sp[1]) * s);
+  const dy = starDyn(st), lit = Math.sqrt(dy.bri) * (1 + .7 * dy.flash + .25 * dy.fl[2]);
+  u3(PP, 'uStar', [S.sx * s, (H - S.sy) * s, S.sr * s * dy.rad]); u3(PP, 'uStarC', sc); u1(PP, 'uStarI', S.si * dy.bri); u1(PP, 'uStarF', S.sf);
+  u4(PP, 'uSD', T * (st.rot || 0), T * (st.boil || 0), st.rays || 0, st.puls || 0);
+  u4(PP, 'uPu', ...dy.m, dy.flash); u3(PP, 'uPa', PUL.A); u4(PP, 'uFl', ...dy.fl);
+  const gw = ORB.r0 * 1.2 * (1 + 1.2 * S.e) * S.sys * s;
+  u4(PP, 'uSA', st.sp, st.band, st.gs, st.lx); u4(PP, 'uSB', st.pr, st.cor, st.spk, gw);
+  u4(PP, 'uSC', st.neb || 0, st.jet || 0, .5, st.br);
+  if (st.comp) {
+    const a = T * .2 + 2.2, d = st.comp.d * S.sr * s;
+    u4(PP, 'uCmp', Math.cos(a) * d, Math.sin(a) * d * .6, st.comp.r * S.sr * s, 1); u3(PP, 'uCmpC', st.comp.c);
+  } else u4(PP, 'uCmp', 0, 0, 0, 0);
+  u3(PP, 'uLc', [.45 + .55 * sc[0], .45 + .55 * sc[1], .45 + .55 * sc[2]].map(v => v * lit)); u1(PP, 'uSunS', S.glare * lit);
+  u1(PP, 'uLoad', .12 + .88 * PL.load); u1(PP, 'uCloud', T * .0015);
+  u1(PP, 'uK', pl.k); u1(PP, 'uWrap', pl.wrap); u3(PP, 'uAtm', pl.atm); u1(PP, 'uAtmK', pl.atmK); u1(PP, 'uAtmS', pl.atmS); u1(PP, 'uNightS', 2.6);
+  ui(PP, 'uKind', pl.kind); ui(PP, 'uRingMode', pl.ring || 0); u1(PP, 'uT', T);
+  u2(PP, 'uRingR', ...(pl.ringR || [1.3, 2])); u3(PP, 'uTint', pl.tint || [1, 1, 1]); u3(PP, 'uFeat', pl.fq);
+  const t = n => pl.tx[n] && tex(pl.tx[n]).t;
+  bindT(1, t('d') || blank.gray);
+  bindT(2, t('n') || blank.black);
+  bindT(3, t('c') || blank.black);
+  bindT(4, t('r') || blank.clear);
+}
+function glRender(ph) {
+  const px = W * H;
+  const f = ph.sc === 'bh' ? q * Math.min(DG, Math.sqrt(1.5e6 / px)) : Math.min(DG, Math.sqrt(3.6e6 / px));
+  const w = Math.max(1, Math.round(W * f)), h = Math.max(1, Math.round(H * f));
+  if (gc.width !== w || gc.height !== h) { gc.width = w; gc.height = h; }
+  gl.viewport(0, 0, w, h);
+  const s = w / W;
+  bindT(0, skyTex || blank.black);
+  if (ph.sc === 'map') glMap(ph, s);
+  else { if (ph.sc === 'bh') glBH(ph, s); else glPl(ph, s); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+}
+/* without WebGL: painted stand-ins */
+const bh2d = $('bh2d'), pl2d = $('pl2d'), st2d = $('st2d');
+function cssRender(ph) {
+  if (ph.sc === 'bh') bh2d.style.cssText = `left:${bx}px;top:${by}px;width:${bf * .6}px;height:${bf * .6}px`;
+  if (ph.sc === 'pl') {
+    const R = PL.R, S = SCN, lx = 50 + S.L[0] * 30, ly = 50 - S.L[1] * 30;
+    pl2d.style.cssText = `left:${PL.x - R}px;top:${PL.y - R}px;width:${2 * R}px;height:${2 * R}px;opacity:${S.al};background:radial-gradient(circle at ${lx}% ${ly}%,${G[cur].pl.fb},#000 ${S.L[2] > 0 ? 80 : 55}%)`;
+    st2d.style.cssText = `left:${S.sx}px;top:${S.sy}px;width:${S.sr * 7}px;height:${S.sr * 7}px;opacity:${S.si * S.al};--sc:${STARS[cur].c.map(v => Math.round(v * 255)).join(' ')}`;
+  }
+}
+function render(dt) {
+  const ph = phase();
+  if (ph.sc === 'map') mapPos(dt, ph);
+  if (ph.sc === 'pl') { SCN = plScene(ph); PL.x = SCN.px; PL.y = SCN.py; PL.R = SCN.R; }
+  if (gl) glRender(ph); else cssRender(ph);
+  c.setTransform(D2, 0, 0, D2, 0, 0);
+  c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1;
+  c.clearRect(0, 0, W, H);
+  let v = warp(ph), vx = W / 2, vy = H / 2;
+  if (ph.sc === 'map' && ph.out > 0) { vx = MG[tr.i].x; vy = MG[tr.i].y; }
+  else if (ph.sc === 'bh') { vx = bx; vy = by; }
+  else if (ph.sc === 'pl') {
+    const e = SCN.e;
+    vx = ORB.sx + (PL.x - ORB.sx) * e; vy = ORB.sy + (PL.y - ORB.sy) * e;
+    if (!reduce) v += .16 * Math.sin(Math.PI * e) * (open ? 1 : -.6);
+  }
+  c.globalCompositeOperation = 'lighter';
+  if (ph.sc === 'map') drawMap(dt, ph, v, vx, vy);
+  else drawStars(dt, vx, vy, v, clamp((v - .05) * 2.5, 0, 1));
+  c.globalCompositeOperation = 'source-over';
+  if (ph.sc === 'pl') { placePress(); drawOrbit(); }
+}
+
+/* lower the black hole's resolution on slower devices */
+let fAcc = 0, fN = 0;
+function adapt(dt) {
+  if (view !== 'bh' || tr || reduce || !dt) { fAcc = fN = 0; return; }
+  fAcc += dt; fN++;
+  if (fAcc > .6) {
+    const avg = fAcc / fN;
+    fAcc = fN = 0;
+    if (avg > 1 / 42 && q > .45) q = Math.max(.45, q * .82);
+    else if (avg < 1 / 57 && q < 1) q = Math.min(1, q * 1.08);
+  }
+}
+
+/* ---------- layout, chapters, travel ---------- */
+const hud = $('hud'), dots = $('dots');
+dots.innerHTML = G.map((g, i) => `<li><button type="button" data-i="${i}" aria-label="${g.short}"><i></i><span>${g.short}</span></button></li>`).join('');
+const dotBtns = [...dots.querySelectorAll('button')];
+
+function layout() {
+  W = innerWidth; H = innerHeight;
+  const was = small;
+  small = W < 760 || W / H < .8;
+  D2 = Math.min(devicePixelRatio || 1, small ? 1.5 : 1.75);
+  DG = Math.min(devicePixelRatio || 1, 2);
+  fx.width = Math.round(W * D2); fx.height = Math.round(H * D2);
+  if (small) { bx = W * .5; by = H * .29; bf = Math.min(W * 1.05, H * .62); }
+  else { bx = W * .57; by = H * .5; bf = Math.min(W * .5, H * 1.05); }
+  hud.style.left = bx + 'px'; hud.style.top = (by - bf * .3) + 'px';
+  hud.classList.toggle('cramp', by - bf * .3 - 72 < 66);
+  root.style.setProperty('--xy', Math.round(by + bf * .32) + 'px');
+  if (was !== small) { makeStars(); for (const m of MG) { m.spr = null; if (m.tex) { gl.deleteTexture(m.tex); m.tex = null; } m.fade = 0; } }
+  mapLayout(); buildFar(); makeTw(); makeDeep(); planLayout();
+  need = true;
+}
+
+function setChapter(i) {
+  if (chapterSet) chs[cur].classList.remove('on');
+  chapterSet = true;
+  cur = i;
+  const g = G[i], pl = g.pl;
+  chs[i].classList.add('on');
+  root.style.setProperty('--acc', g.acc);
+  $('itag').textContent = chs[i].querySelector('.tag').textContent;
+  $('iname').textContent = g.gname;
+  $('ibh').textContent = $('bhn').textContent = g.bh;
+  $('isum').textContent = g.sum;
+  $('ckind').textContent = pl.young ? "Meet this galaxy's newest planet" : "Meet this galaxy's planet";
+  $('cstar').innerHTML = `<i aria-hidden="true"></i><span>Orbiting <b>${STARS[i].name}</b>, ${STARS[i].kind}.</span>`;
+  $('cpn').textContent = pl.name;
+  $('cfact').textContent = pl.fact;
+  $('cwhy').textContent = pl.why;
+  $('phint').textContent = `${pl.name}, circling ${STARS[i].name}`;
+  $('count').textContent = `Galaxy ${i + 1} of ${G.length}`;
+  dotBtns.forEach((b, k) => { b.toggleAttribute('aria-current', k === i); b.classList.toggle('seen', k < i); });
+  $('prev').disabled = i === 0;
+  $('next').textContent = $('pnext').textContent = i === G.length - 1 ? 'Back to map →' : 'Next galaxy →';
+  plTex(i);
+  planLayout();
+  resetPlanet(i);
+}
+
+function announce() {
+  const g = G[cur];
+  $('live').textContent = view === 'map' ? 'Galaxy map' : view === 'bh' ? `${g.gname}. Black hole ${g.bh}. ${g.sum}` : `${g.pl.name}, circling ${STARS[cur].name}. ${g.pl.fact} Press the planet to fly in.`;
+}
+
+/* a click while the map is still settling in is kept and run as soon as it lands */
+let nextGo = null;
+function go(to, i = cur) {
+  if (tr && tr.sw && tr.to === 'map' && to !== 'map') { nextGo = [to, i]; return; }
+  if (tr || (to === 'map' ? view === 'map' : i < 0 || i >= G.length || (to === view && i === cur))) return;
+  const from = view;
+  const d1 = {map: 1.1, bh: to === 'pl' ? 1.05 : .9, pl: .7}[from];
+  const d2 = {map: 1.5, bh: from === 'pl' ? 1.4 : 1.9, pl: 1.6}[to];
+  tr = {from, to, i, t: 0, d1: reduce ? 0 : d1, d2: reduce ? 0 : d2, sw: false, ui: false};
+  body.classList.add('busy');
+  if (from === 'map') { home.classList.add('away'); gals.classList.add('fly'); }
+  if (open) setOpen(false);
+  wantFocus = null;
+  if (to !== 'map') plTex(i);
+  need = true;
+}
+function arrive(to, i) {
+  if (to !== 'map' && i !== cur) setChapter(i);
+  view = to;
+  body.dataset.mode = to;
+  body.classList.remove('cz', 'shown');
+  if (to === 'pl') { Z.k = Z.e = 0; Z.hovT = 0; press.classList.remove('hot'); }
+  const h = to === 'map' ? 'map' : G[cur].id + (to === 'pl' ? '-planet' : '');
+  if (location.hash.slice(1) !== h) location.hash = h;
+}
+const nextGal = () => cur === G.length - 1 ? go('map') : go('bh', cur + 1);
+
+function tick(dt) {
+  if (tr) {
+    tr.t += dt;
+    if (!tr.sw && tr.t >= tr.d1) { tr.sw = true; arrive(tr.to, tr.i); }
+    if (tr.sw) {
+      const k = tr.d2 ? (tr.t - tr.d1) / tr.d2 : 1;
+      if (tr.to === 'map') { if (k > .25) home.classList.remove('away'); if (k > .65) gals.classList.remove('fly'); }
+      if (!tr.ui && k >= .45) { tr.ui = true; body.classList.remove('busy'); announce(); }
+      if (k >= 1) { tr = null; need = true; if (nextGo) { const n = nextGo; nextGo = null; go(...n); } }
+    }
+  }
+  const a = Math.min(1, dt * 2);
+  mx += (tmx - mx) * a; my += (tmy - my) * a;
+  hovE += (hovT - hovE) * (reduce ? 1 : Math.min(1, dt * 5));
+  if (skyTex && skyIn < 1) { skyIn = reduce ? 1 : Math.min(1, skyIn + dt / 1.2); need = true; }
+  if (view === 'pl' || (tr && tr.to === 'pl')) { stepPlanet(dt); skim(dt); }
+  if (view === 'map' || (tr && tr.to === 'map')) {
+    const m = MG.find(m => gl ? !m.tex : !m.spr);
+    if (m && (gl || !tr)) { if (gl) bakeGal(m); else m.spr = buildSprites(m); need = true; }
+  }
+  adapt(dt);
+}
+
+function frame(now) {
+  const dt = prev ? Math.min(.05, (now - prev) / 1000) : 0;
+  prev = now;
+  if (!reduce) T += dt;
+  tick(dt);
+  if (!reduce || need || tr || PL.drag) { render(dt); need = false; }
+  requestAnimationFrame(frame);
+}
+
+function route(h) {
+  if (h === 'map') return {v: 'map', i: cur};
+  const p = h.endsWith('-planet'), id = p ? h.slice(0, -7) : h, i = G.findIndex(g => g.id === id);
+  return i < 0 ? null : {v: p ? 'pl' : 'bh', i};
+}
+function start(d) {
+  layout();
+  let r = route(location.hash.slice(1));
+  if (!r && d && (d.v === 'bh' || d.v === 'pl')) r = {v: d.v, i: clamp(d.i | 0, 0, G.length - 1)};
+  if (!r) r = {v: 'map', i: 0};
+  setChapter(r.i);
+  tr = {from: 'void', to: r.v, i: r.i, t: 0, d1: 0, d2: reduce ? 0 : r.v === 'map' ? 1.8 : 1.6, sw: false, ui: false};
+  body.classList.add('busy');
+  if (reduce) for (const m of MG) { if (gl) bakeGal(m); else m.spr = buildSprites(m); }
+  requestAnimationFrame(frame);
+}
+
+/* ---------- events ---------- */
+gals.addEventListener('click', e => { const b = e.target.closest('.gx'); if (b) go('bh', +b.dataset.i); });
+$('start').addEventListener('click', () => go('bh', 0));
+$('nmh').firstElementChild.addEventListener('animationend', () => { mapLayout(); need = true; });
+for (const m of MG) {
+  const on = () => { m.hovT = 1; plTex(m.i); need = true; }, off = () => { m.hovT = 0; need = true; };
+  m.el.addEventListener('pointerenter', on); m.el.addEventListener('pointerleave', off);
+  m.el.addEventListener('focus', on); m.el.addEventListener('blur', off);
+}
+const ex = $('explore');
+ex.addEventListener('click', () => go('pl', cur));
+ex.addEventListener('pointerenter', () => { hovT = 1; need = true; });
+ex.addEventListener('pointerleave', () => { hovT = 0; need = true; });
+ex.addEventListener('focus', () => { hovT = 1; need = true; });
+ex.addEventListener('blur', () => { hovT = 0; need = true; });
+addEventListener('pointermove', e => { if (W) { tmx = e.clientX / W * 2 - 1; tmy = e.clientY / H * 2 - 1; } });
+$('next').addEventListener('click', nextGal);
+$('pnext').addEventListener('click', nextGal);
+$('prev').addEventListener('click', () => go('bh', cur - 1));
+$('toBh').addEventListener('click', () => go('bh', cur));
+$('tomap').addEventListener('click', () => go('map'));
+document.querySelector('[data-map]').addEventListener('click', () => go('map'));
+dots.addEventListener('click', e => { const b = e.target.closest('button'); if (b) go('bh', +b.dataset.i); });
+press.addEventListener('click', () => { if (view === 'pl' && !tr) setOpen(true); });
+$('close').addEventListener('click', () => closePl(true));
+addEventListener('keydown', e => {
+  if (e.altKey || e.ctrlKey || e.metaKey || view === 'map' || lb.open) return;
+  if (e.key === 'Escape') { if (open) closePl(true); else go(view === 'pl' ? 'bh' : 'map'); return; }
+  if (view === 'bh') {
+    if (e.key === 'ArrowRight') nextGal();
+    else if (e.key === 'ArrowLeft') go('bh', cur - 1);
+  } else if (open && /^Arrow/.test(e.key) && !panel.contains(document.activeElement)) {
+    const s = 1.6;
+    if (e.key === 'ArrowLeft') PL.wx = -s; else if (e.key === 'ArrowRight') PL.wx = s;
+    else if (e.key === 'ArrowUp') PL.wy = -s; else PL.wy = s;
+    if (reduce) { stepPlanet(.25); PL.wx = PL.wy = 0; }
+    need = true; e.preventDefault();
+  }
+});
+addEventListener('hashchange', () => {
+  const r = route(location.hash.slice(1));
+  if (!r || (r.v === view && (r.v === 'map' || r.i === cur))) return;
+  go(r.v, r.i);
+});
+let tx0 = null, ty0 = 0;
+addEventListener('touchstart', e => { const t = e.touches[0]; tx0 = t.clientX; ty0 = t.clientY; }, {passive: true});
+addEventListener('touchend', e => {
+  if (tx0 === null || view !== 'bh') { tx0 = null; return; }
+  const t = e.changedTouches[0], dx = t.clientX - tx0, dy = t.clientY - ty0;
+  tx0 = null;
+  if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.4) dx < 0 ? nextGal() : go('bh', cur - 1);
+}, {passive: true});
+addEventListener('resize', layout);
+document.fonts?.ready.then(() => { mapLayout(); planLayout(); need = true; });
+gc.addEventListener('webglcontextlost', e => e.preventDefault());
+
+window.claude?.hot?.snapshot?.(() => ({v: view, i: cur}));
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
