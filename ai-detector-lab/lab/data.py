@@ -20,6 +20,7 @@ import random
 import re
 import tarfile
 import urllib.request
+from pathlib import Path
 
 from .models import CACHE
 from .signals import sentence_spans
@@ -28,6 +29,8 @@ COMMIT_URL = "https://raw.githubusercontent.com/baoguangsheng/fast-detect-gpt/ma
 DOMAINS = ["xsum", "writing", "pubmed"]
 GENERATORS = ["davinci", "gpt-3.5-turbo", "gpt-4"]
 MIN_WORDS = 20
+REAL_ESSAYS = "CollegeEssay_real_70"
+OWN_DATA = Path(__file__).resolve().parent.parent / "data"
 
 
 def clean(text):
@@ -174,14 +177,14 @@ def load_benchmark():
 def load_academic():
     """Essays, research papers and reference writing.
 
-    The 70 real college application essays are test only.
+    35 of the 70 real college application essays are here, for testing only. The
+    other 35 are in load_supplementals().
     """
     folder, items = CACHE / "data2026", []
     lines = lambda url, name: [json.loads(x) for x in _fetch(url, folder / name).read_text().splitlines()]
     add = lambda text, label, domain, gen, split=None: items.append((clean(text), label, domain, gen, split))
 
     for name, side, label, domain, split in [
-            ("CollegeEssay_real_70", "Human_Data", 0, "college essay", "test"),
             ("HewlettStudentEssay_real_88", "Human_Data", 0, "school essay", None),
             ("TOEFL_real_91", "Human_Data", 0, "non-native essay", None),
             ("CS224N_real_145", "Human_Data", 0, "research abstract", None),
@@ -191,6 +194,9 @@ def load_academic():
         path = _fetch(f"{LIANG}/{side}/{name}/data.json", folder / "liang" / f"{name}.json")
         for r in json.loads(path.read_text()):
             add(r["document"], label, domain, "gpt-3.5" if label else "human", split)
+    for i, text in _real_essays():
+        if essay_split(i) == "test":
+            add(text, 0, "college essay", "human", "test")
     for name in ("claude", "gemini"):
         for r in lines(f"{CLAUDE_GEMINI}/{name}.jsonl", f"{name}.jsonl"):
             add(r["text"], 1, r["kind"], r["model"])
@@ -215,6 +221,45 @@ def load_academic():
     return rows
 
 
+def _real_essays():
+    path = _fetch(f"{LIANG}/Human_Data/{REAL_ESSAYS}/data.json", CACHE / "data2026" / "liang" / f"{REAL_ESSAYS}.json")
+    return enumerate(clean(r["document"]) for r in json.loads(path.read_text()))
+
+
+def essay_split(i):
+    """27 real essays to learn from, 8 for the threshold, 35 for testing."""
+    place = random.Random(0).sample(range(70), 70).index(i)
+    return "train" if place < 27 else "calib" if place < 35 else "test"
+
+
+def pieces(text, max_words=250, min_words=100):
+    """Cut a long essay into supplemental-sized parts at sentence ends."""
+    out, words = [], [text[a:b].strip() for a, b in sentence_spans(text)]
+    part = []
+    for s in words:
+        if part and len(" ".join(part + [s]).split()) > max_words:
+            out.append(" ".join(part))
+            part = []
+        part.append(s)
+    return [p for p in out + [" ".join(part)] if len(p.split()) >= min_words]
+
+
+def load_supplementals():
+    """College application writing: half of the real essays, and AI supplementals."""
+    rows = []
+    add = lambda text, label, gen, split: rows.append(dict(
+        text=text, label=label, domain="supplemental", generator=gen, era="supplemental", split=split))
+    for i, text in _real_essays():
+        if essay_split(i) != "test":
+            for p in pieces(text):
+                add(p, 0, "human", essay_split(i))
+    for path in sorted(OWN_DATA.glob("ai_supplementals_*.jsonl")):
+        for line in path.read_text().splitlines():
+            r = json.loads(line)
+            add(clean(r["text"]), 1, r["model"].split("/")[-1], _split_of(r["text"][:200]))
+    return rows
+
+
 def load(era=None):
-    parts = {2023: load_2023, 2026: load_2026, "academic": load_academic}
+    parts = {2023: load_2023, 2026: load_2026, "academic": load_academic, "supplemental": load_supplementals}
     return [r for name, fn in parts.items() if era in (None, name) for r in fn()]

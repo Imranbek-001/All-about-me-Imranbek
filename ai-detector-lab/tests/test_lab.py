@@ -107,3 +107,19 @@ def test_rate_interval_and_crop():
     text = "One two three four five. Six seven eight nine ten. Eleven twelve thirteen."
     assert crop(text, 11) == "One two three four five. Six seven eight nine ten."
     assert crop(text, 3) is None
+
+
+def test_essay_split_and_pieces():
+    from lab.data import essay_split, pieces
+    sides = [essay_split(i) for i in range(70)]
+    assert [sides.count(s) for s in ("train", "calib", "test")] == [27, 8, 35]
+    text = " ".join(f"This is sentence number {i} of the essay." for i in range(90))
+    parts = pieces(text)
+    assert all(100 <= len(p.split()) <= 250 for p in parts) and " ".join(parts) in text
+
+
+def test_broken_supplementals_are_dropped():
+    from lab.make_supplementals import usable
+    good = "I repair old radios with my uncle on Sundays. " * 12
+    assert usable(good.strip())
+    assert not usable(good + "Word count: 108.") and not usable(good + "And then I") and not usable("Too short.")

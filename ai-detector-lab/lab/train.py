@@ -3,6 +3,7 @@
   python -m lab.train signals      GPT-2 signals for every text (resumable)
   python -m lab.train classifier   fine-tune DeBERTa-v3-small
   python -m lab.train essays       extra round on essays and research papers
+  python -m lab.train supplementals  last round, on college application writing
   python -m lab.train fit          fit the simple heads, combiner, threshold
 
 `signals` and `classifier` don't depend on each other, so they can run at the
@@ -40,7 +41,7 @@ def split(rows, name):
 
 
 def simple_head_rows(rows):
-    train = split(rows, "train")
+    train = [r for r in split(rows, "train") if r["era"] != "supplemental"]
     random.Random(SEED).shuffle(train)
     return [r for era in (2023, 2026, "academic") for r in [x for x in train if x["era"] == era][:SIMPLE_HEAD_TEXTS]]
 
@@ -66,10 +67,20 @@ def classifier(rows):
 
 
 def essays(rows):
-    train = split(rows, "train")
+    train = [r for r in split(rows, "train") if r["era"] != "supplemental"]
     random.Random(SEED).shuffle(train)
     old = [r for r in train if r["era"] != "academic"][:REPLAY]
     fine_tune([r for r in train if r["era"] == "academic"] + old, TRAINED / "classifier", ESSAY_LR, 2)
+
+
+def supplementals(rows):
+    """Real college essays were missing from training, so the detector took any polished essay for AI."""
+    train = split(rows, "train")
+    random.Random(SEED).shuffle(train)
+    new = [r for r in train if r["era"] == "supplemental"]
+    papers = [r for r in train if r["era"] == "academic"][:600]
+    older = [r for r in train if r["era"] in (2023, 2026)][:300]
+    fine_tune(new * 2 + papers + older, TRAINED / "classifier", ESSAY_LR, 2)
 
 
 def fine_tune(train, base, lr, epochs):
@@ -130,7 +141,7 @@ def fit(rows):
 
 
 def main():
-    steps = dict(signals=signals, classifier=classifier, essays=essays, fit=fit)
+    steps = dict(signals=signals, classifier=classifier, essays=essays, supplementals=supplementals, fit=fit)
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("step", nargs="?", choices=list(steps))
     ap.add_argument("--threads", type=int, help="CPU threads for this step")

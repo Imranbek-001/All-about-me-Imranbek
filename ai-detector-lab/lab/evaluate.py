@@ -46,7 +46,7 @@ def detect(args):
     calib = [r for r in rows if r["split"] == "calib"]
     human_cal = head_table(det, [r["text"] for r in calib if r["label"] == 0])
     cuts = np.quantile(human_cal, 0.95, axis=0, method="higher")
-    for era in (2023, 2026, "academic"):
+    for era in (2023, 2026, "academic", "supplemental"):
         test = [r for r in rows if r["split"] == "test" and r["era"] == era]
         y = np.array([r["label"] for r in test])
         heads = head_table(det, [r["text"] for r in test])

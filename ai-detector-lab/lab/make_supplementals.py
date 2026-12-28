@@ -7,11 +7,14 @@ Every applicant is made up from the lists below. Output is labelled as AI.
 import argparse
 import json
 import random
+import re
 
 import torch
 
 from .data import clean
 from .models import CACHE, fast_bf16
+
+LEFTOVERS = re.compile(r"word count|as an ai\b|here('s| is) (a|an|the|my|your) (\w+ )?(essay|draft)|\*\*|^#", re.I | re.M)
 
 PROMPTS = [
     "Why do you want to attend {school}? What will you contribute to our community?",
@@ -39,6 +42,11 @@ STYLES = [
     "Keep it understated and concrete. Avoid fancy vocabulary and avoid sounding like AI.",
     "Make it warm, with one small honest detail and a quiet ending.",
 ]
+
+
+def usable(text):
+    """Complete essays only, or the detector would learn to spot leftovers and cut-off endings."""
+    return len(text.split()) >= 80 and text[-1] in '.!?")' and not LEFTOVERS.search(text)
 
 
 def requests(count, seed):
@@ -79,8 +87,7 @@ def main():
             out = model.generate(**enc, do_sample=True, temperature=0.8, top_p=0.95, max_new_tokens=380)
             for p, o in zip(todo[i:i + 8], out[:, enc["input_ids"].shape[1]:]):
                 text = clean(tok.decode(o, skip_special_tokens=True).split("</think>")[-1])
-                f.write(json.dumps(dict(prompt=p, model=args.model, text=text, finished=bool(o[-1] in
-                                   {tok.eos_token_id, tok.pad_token_id}))) + "\n")
+                f.write(json.dumps(dict(prompt=p, model=args.model, text=text, usable=usable(text))) + "\n")
             f.flush()
             print(f"{min(i + 8, len(todo))}/{len(todo)}", flush=True)
 
