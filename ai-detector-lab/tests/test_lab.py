@@ -96,3 +96,14 @@ def test_fact_checks():
     assert not keeps_facts(old, "The mayor of Paris, Anne Hidalgo, had 1300 trees planted by the river last year.")
     assert not keeps_facts(old, "The mayor of London, Anne Hidalgo, had 1200 trees planted by the river last year.")
     assert not keeps_facts(old, "The mayor planted 1200 trees.")
+
+
+def test_rate_interval_and_crop():
+    from lab.data import crop
+    from lab.evaluate import rate
+
+    r = rate(np.array([True] * 24 + [False] * 6))
+    assert r["pct"] == 80.0 and r["low"] < 65 and r["high"] > 88 and r["n"] == 30
+    text = "One two three four five. Six seven eight nine ten. Eleven twelve thirteen."
+    assert crop(text, 11) == "One two three four five. Six seven eight nine ten."
+    assert crop(text, 3) is None

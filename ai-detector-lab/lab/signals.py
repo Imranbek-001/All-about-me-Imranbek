@@ -27,6 +27,7 @@ def sentence_spans(text):
 def token_stats(texts, tokenizer, model, batch_size=8):
     """Per token: surprisal, expected surprisal, its variance, rank, char span."""
     out = [None] * len(texts)
+    head = model.lm_head.weight.float().T
     order = sorted(range(len(texts)), key=lambda i: len(texts[i]))
     for b in range(0, len(order), batch_size):
         idx = order[b:b + batch_size]
@@ -39,18 +40,19 @@ def token_stats(texts, tokenizer, model, batch_size=8):
             n = len(e["input_ids"])
             ids[r, 1:n + 1] = torch.tensor(e["input_ids"], dtype=torch.long)  # position 0 = <|endoftext|>
             mask[r, :n + 1] = 1
-        logp = torch.log_softmax(model(ids, attention_mask=mask).logits[:, :-1], -1)
-        target = ids[:, 1:].unsqueeze(-1)
-        ll = logp.gather(-1, target)
-        p = logp.exp()
-        mean = (p * logp).sum(-1)
-        var = (p * logp.square()).sum(-1) - mean.square()
-        rank = (logp > ll).sum(-1)
-        ll = ll.squeeze(-1)
+        hidden = model.transformer(ids, attention_mask=mask).last_hidden_state.float()
         for r, (i, e) in enumerate(zip(idx, encs)):
             n = len(e["input_ids"])
-            out[i] = dict(nll=-ll[r, :n].numpy(), exp_nll=-mean[r, :n].numpy(),
-                          var=var[r, :n].numpy(), rank=rank[r, :n].numpy(),
+            # The vocabulary step stays in float32 (bfloat16 is too coarse for
+            # these logits) and runs one text at a time, which is much faster
+            # than filling gigabytes of memory per batch.
+            logp = torch.log_softmax(hidden[r, :n] @ head, -1)
+            ll = logp.gather(-1, ids[r, 1:n + 1].unsqueeze(-1))
+            rank = (logp > ll).sum(-1)
+            p = logp.exp()
+            mean = torch.einsum("tv,tv->t", p, logp)
+            var = torch.einsum("tv,tv,tv->t", p, logp, logp) - mean.square()
+            out[i] = dict(nll=-ll[:, 0].numpy(), exp_nll=-mean.numpy(), var=var.numpy(), rank=rank.numpy(),
                           spans=np.array(e["offset_mapping"]).reshape(-1, 2))
     return out
 

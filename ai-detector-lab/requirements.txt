@@ -5,3 +5,9 @@ scikit-learn
 numpy
 nltk
 pytest
+scipy
+pandas
+pyarrow
+sentencepiece
+tiktoken
+protobuf

@@ -1,11 +1,19 @@
-"""Train the three heads, then the combiner. Roughly 10-20 minutes on a CPU.
+"""Train the detector in three steps.
 
-Heads learn from `train`. The combiner and the decision threshold are fitted on
-`calib`, which the heads never saw. `test` is only touched by evaluate.py.
+  python -m lab.train signals      GPT-2 signals for every text (resumable)
+  python -m lab.train classifier   fine-tune DeBERTa-v3-small
+  python -m lab.train fit          fit the simple heads, combiner, threshold
+
+`signals` and `classifier` don't depend on each other, so they can run at the
+same time. `python -m lab.train` runs all three.
+
+Heads learn from `train`. The combiner and the threshold are fitted on `calib`,
+which the heads never saw. `test` is only used by evaluate.py.
 """
 import argparse
 import json
 import pickle
+import random
 import time
 
 import numpy as np
@@ -15,93 +23,112 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
 from .data import load
-from .detector import TRAINED, Combiner, classifier_probs, sentence_score
-from .models import load_gpt2, model_dir
-from .signals import document_features, sentence_table, token_stats
+from .detector import TRAINED, Combiner, classifier_probs, load_classifier, sentence_score
+from .models import CACHE, fast_bf16
+from .signal_cache import cached
 
-SEED, EPOCHS, BATCH, LR = 0, 3, 16, 3e-5
+BASE = "microsoft/deberta-v3-small"  # pre-trained ELECTRA-style, the method Originality.ai describes
+SEED, EPOCHS, BATCH, LR, MAX_TOKENS = 0, 2, 16, 3e-5, 320
+SIMPLE_HEAD_TEXTS = 500  # per era; these heads have only a handful of weights
 MAX_FPR = 0.05
+
+
+def split(rows, name):
+    return [r for r in rows if r["split"] == name]
+
+
+def simple_head_rows(rows):
+    train = split(rows, "train")
+    random.Random(SEED).shuffle(train)
+    return [r for era in (2023, 2026) for r in [x for x in train if x["era"] == era][:SIMPLE_HEAD_TEXTS]]
+
+
+def signals(rows):
+    todo = split(rows, "test") + split(rows, "calib") + simple_head_rows(rows)
+    cached([r["text"] for r in todo], verbose=True)
+
+
+def batches(lengths, rng):
+    """Shuffled batches of similar-length texts, so little time goes on padding."""
+    order = rng.permutation(len(lengths))
+    out = []
+    for i in range(0, len(order), BATCH * 20):
+        block = sorted(order[i:i + BATCH * 20], key=lambda j: lengths[j])
+        out += [block[k:k + BATCH] for k in range(0, len(block), BATCH)]
+    random.Random(int(rng.integers(1 << 30))).shuffle(out)
+    return out
+
+
+def classifier(rows):
+    from transformers import AutoModelForSequenceClassification, AutoTokenizer
+
+    torch.manual_seed(SEED)
+    rng = np.random.default_rng(SEED)
+    train = split(rows, "train")
+    tok = AutoTokenizer.from_pretrained(BASE, cache_dir=str(CACHE / "hf"))
+    model = AutoModelForSequenceClassification.from_pretrained(
+        BASE, num_labels=2, cache_dir=str(CACHE / "hf")).float().train()
+    enc = [tok(r["text"], truncation=True, max_length=MAX_TOKENS)["input_ids"] for r in train]
+    y = np.array([r["label"] for r in train])
+    weight = torch.tensor([len(y) / (2 * (y == c).sum()) for c in (0, 1)], dtype=torch.float)
+    loss_fn = torch.nn.CrossEntropyLoss(weight=weight)
+    opt = torch.optim.AdamW(model.parameters(), lr=LR, weight_decay=0.01)
+    plan = [b for _ in range(EPOCHS) for b in batches([len(e) for e in enc], rng)]
+    total = len(plan)
+    sched = torch.optim.lr_scheduler.LambdaLR(
+        opt, lambda s: min((s + 1) / (0.1 * total), max(0.0, (total - s) / (0.9 * total))))
+    start, recent = time.time(), []
+    for step, idx in enumerate(plan, 1):
+        batch = tok.pad({"input_ids": [enc[i] for i in idx]}, return_tensors="pt")
+        with torch.autocast("cpu", torch.bfloat16, enabled=fast_bf16()):
+            logits = model(**batch).logits
+        loss = loss_fn(logits.float(), torch.tensor(y[idx]))
+        loss.backward()
+        torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+        opt.step(); sched.step(); opt.zero_grad()
+        recent.append(loss.item())
+        if step % 20 == 0 or step == total:
+            print(f"step {step}/{total} loss {np.mean(recent[-20:]):.3f} {time.time() - start:.0f}s", flush=True)
+        if step % 100 == 0 or step == total:
+            model.save_pretrained(TRAINED / "classifier")
+            tok.save_pretrained(TRAINED / "classifier")
 
 
 def linear():
     return make_pipeline(StandardScaler(), LogisticRegression(class_weight="balanced", max_iter=1000))
 
 
-def train_classifier(rows):
-    from transformers import RobertaForSequenceClassification, RobertaTokenizerFast
+def fit(rows):
+    train, calib = simple_head_rows(rows), split(rows, "calib")
+    sig, sig_cal = cached([r["text"] for r in train]), cached([r["text"] for r in calib])
+    doc = linear().fit([d for d, _ in sig], [r["label"] for r in train])
+    pairs = [(s["feats"], r["label"]) for r, (_, table) in zip(train, sig) for s in table]
+    sentence = linear().fit([p[0] for p in pairs], [p[1] for p in pairs])
 
-    torch.manual_seed(SEED)
-    rng = np.random.default_rng(SEED)
-    base = model_dir("distilroberta-base")
-    tok = RobertaTokenizerFast.from_pretrained(base)
-    model = RobertaForSequenceClassification.from_pretrained(base, num_labels=2).train()
-    y = np.array([r["label"] for r in rows])
-    weight = torch.tensor([len(y) / (2 * (y == c).sum()) for c in (0, 1)], dtype=torch.float)
-    loss_fn = torch.nn.CrossEntropyLoss(weight=weight)
-    opt = torch.optim.AdamW(model.parameters(), lr=LR, weight_decay=0.01)
-    total = EPOCHS * (len(rows) // BATCH + 1)
-    sched = torch.optim.lr_scheduler.LambdaLR(
-        opt, lambda s: min((s + 1) / (0.1 * total), max(0.0, (total - s) / (0.9 * total))))
-    step, start = 0, time.time()
-    for epoch in range(EPOCHS):
-        for idx in np.array_split(rng.permutation(len(rows)), len(rows) // BATCH + 1):
-            enc = tok([rows[i]["text"] for i in idx], truncation=True, max_length=256,
-                      padding=True, return_tensors="pt")
-            loss = loss_fn(model(**enc).logits, torch.tensor(y[idx]))
-            loss.backward()
-            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-            opt.step(); sched.step(); opt.zero_grad()
-            step += 1
-            if step % 20 == 0:
-                print(f"epoch {epoch + 1} step {step}/{total} loss {loss.item():.3f} "
-                      f"{time.time() - start:.0f}s", flush=True)
-    model.eval()
-    model.save_pretrained(TRAINED / "classifier")
-    tok.save_pretrained(TRAINED / "classifier")
-    return tok, model
-
-
-def saved_classifier():
-    from transformers import RobertaForSequenceClassification, RobertaTokenizerFast
-
-    folder = TRAINED / "classifier"
-    return (RobertaTokenizerFast.from_pretrained(folder),
-            RobertaForSequenceClassification.from_pretrained(folder).eval())
+    labels = np.array([r["label"] for r in calib])
+    heads = np.column_stack([
+        doc.predict_proba([d for d, _ in sig_cal])[:, 1],
+        classifier_probs([r["text"] for r in calib], *load_classifier()),
+        [sentence_score(table, sentence)[0] for _, table in sig_cal]])
+    combiner = Combiner().fit(heads, labels)
+    threshold = float(np.quantile(combiner.score(heads[labels == 0]), 1 - MAX_FPR, method="higher"))
+    (TRAINED / "heads.pkl").write_bytes(pickle.dumps(
+        dict(doc=doc, sentence=sentence, combiner=combiner, threshold=threshold)))
+    print(json.dumps(dict(weights=combiner.weights.round(3).tolist(), threshold=round(threshold, 3))))
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--reuse-classifier", action="store_true", help="skip the slow transformer step")
+    steps = dict(signals=signals, classifier=classifier, fit=fit)
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("step", nargs="?", choices=list(steps))
+    ap.add_argument("--threads", type=int, help="CPU threads for this step")
     args = ap.parse_args()
-    rows = load()
-    train = [r for r in rows if r["split"] == "train"]
-    calib = [r for r in rows if r["split"] == "calib"]
+    if args.threads:
+        torch.set_num_threads(args.threads)
     TRAINED.mkdir(parents=True, exist_ok=True)
-
-    lm_tok, lm = load_gpt2("gpt2")
-    stats = {k: token_stats([r["text"] for r in part], lm_tok, lm)
-             for k, part in (("train", train), ("calib", calib))}
-
-    doc = linear().fit([document_features(r["text"], s) for r, s in zip(train, stats["train"])],
-                       [r["label"] for r in train])
-    X, y = [], []
-    for r, s in zip(train, stats["train"]):
-        for row in sentence_table(r["text"], s):
-            X.append(row["feats"]); y.append(r["label"])
-    sentence = linear().fit(X, y)
-    tok, clf = saved_classifier() if args.reuse_classifier else train_classifier(train)
-
-    texts, labels = [r["text"] for r in calib], np.array([r["label"] for r in calib])
-    heads = np.column_stack([
-        doc.predict_proba([document_features(t, s) for t, s in zip(texts, stats["calib"])])[:, 1],
-        classifier_probs(texts, tok, clf),
-        [sentence_score(sentence_table(t, s), sentence)[0] for t, s in zip(texts, stats["calib"])]])
-    combiner = Combiner().fit(heads, labels)
-    human = combiner.score(heads[labels == 0])
-    threshold = float(np.quantile(human, 1 - MAX_FPR, method="higher"))
-    (TRAINED / "heads.pkl").write_bytes(pickle.dumps(
-        dict(doc=doc, sentence=sentence, combiner=combiner, threshold=threshold)))
-    print(json.dumps(dict(head_scales=[round(float(m.coef_[0, 0]), 3) for m in combiner.scales], threshold=threshold)))
+    rows = load()
+    for name in [args.step] if args.step else steps:
+        steps[name](rows)
 
 
 if __name__ == "__main__":

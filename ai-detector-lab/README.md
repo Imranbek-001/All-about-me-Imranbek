@@ -4,15 +4,17 @@ A learning project: a mini AI-text detector modelled on GPTZero, Originality.ai 
 
 The three companies' code and models are private. Each part here imitates what the company has said publicly. **It is not their software, and its scores do not predict theirs.**
 
+> **Upgrade in progress.** The code now trains on text from 2026 AI models and uses DeBERTa-v3-small as its classifier. The new version has not been tested yet. **All results below are from the first version**, which only learned from AI up to GPT-4 and may miss newer AI.
+
 ## The detector
 
 | Part | Modelled on | What it does |
 |---|---|---|
 | Predictability | GPTZero's original method | GPT-2 measures perplexity (how surprising the words are) and burstiness (how much that varies). Also uses the open-source Fast-DetectGPT curvature score. |
-| Classifier | Originality.ai | DistilRoBERTa, a BERT-family transformer, fine-tuned on human and AI text |
+| Classifier | Originality.ai | DeBERTa-v3-small (first version: DistilRoBERTa), a BERT-family transformer, fine-tuned on human and AI text |
 | Sentences | ZeroGPT's visible output | Scores each sentence and reports the overall AI share. ZeroGPT publishes no technical details, so this is the loosest match. |
 
-The three scores are calibrated separately and averaged. It also reports invisible characters and look-alike letters.
+The three scores are calibrated separately, then combined with weights that can't go negative (first version: a plain average). It also reports invisible characters and look-alike letters.
 
 ## Results on held-out text
 
@@ -49,12 +51,13 @@ Share of 40 AI texts flagged before and after **small edits only**:
 
 ```
 pip install -r requirements.txt
-python -m lab.train              # downloads about 900 MB, then trains; 10-20 min on 4 CPU cores
+python -m lab.train                       # downloads models and data, then trains; about an hour or more on 4 CPU cores
 python cli.py detect essay.txt
 python cli.py humanize essay.txt                 # downloads about 3 GB the first time
 python cli.py humanize --small-edits essay.txt   # faster, much weaker
-python -m lab.evaluate           # reproduces the tables; downloads another 1.5 GB
-python -m lab.evaluate --paraphrase   # also tests full rewrites (slow)
+python -m lab.evaluate detect             # detector accuracy
+python -m lab.evaluate rewrite            # rewrite held-out AI texts (hours; safe to stop and resume)
+python -m lab.evaluate judge              # which detectors still catch the rewrites
 python -m pytest
 ```
 
@@ -65,3 +68,4 @@ A detector score is not proof of who wrote something. One study found seven dete
 - GPTZero: [perplexity and burstiness](https://gptzero.me/news/perplexity-and-burstiness-what-is-it/), [support note saying it moved to deep learning](https://support.gptzero.me/hc/en-us/articles/15130070230551-How-do-I-interpret-burstiness-or-perplexity), [2026 technical report](https://arxiv.org/abs/2602.13042)
 - Originality.ai: [how its detection works](https://originality.ai/blog/how-does-ai-content-detection-work)
 - Open-source code read for this project: [Fast-DetectGPT](https://github.com/baoguangsheng/fast-detect-gpt) (MIT, also the source of the training data), [Binoculars](https://github.com/ahans30/Binoculars) (BSD-3)
+- 2026 data: [ELI5 Human vs AI](https://huggingface.co/datasets/mild-rgb/eli5-human-vs-ai) (CC-BY-4.0), [AITA Human vs AI](https://huggingface.co/datasets/mild-rgb/aita-human-vs-ai) (Apache 2.0), human stories from [Scruples](https://github.com/allenai/scruples), and the [WasItAIGenerated benchmark](https://huggingface.co/datasets/wasitaigeneratedcom/ai-detector-benchmark-2026-09) with real GPTZero, ZeroGPT and Pangram verdicts

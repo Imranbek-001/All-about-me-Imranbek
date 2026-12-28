@@ -1,107 +1,160 @@
-"""Score the detector and the humanizer on held-out text.
+"""Test the detector and the humanizer on held-out text.
+
+  python -m lab.evaluate detect                     detector accuracy tables
+  python -m lab.evaluate rewrite --shard 0/2        rewrite AI texts (slow, resumable)
+  python -m lab.evaluate judge                      who still catches the rewrites?
 
 The humanizer searches against the mini detector, so beating that one proves
-little. Two unseen detectors are the fairer check:
-  * Fast-DetectGPT's curvature score on GPT-2 Medium, a larger model
-  * a TF-IDF word/character classifier, with no language model at all
+little. `judge` also asks detectors it never saw: TMR, a public RoBERTa detector
+trained on other data, and Fast-DetectGPT's score on GPT-2 Medium.
 """
 import argparse
 import json
+from collections import defaultdict
 
 import numpy as np
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.linear_model import LogisticRegression
+import torch
 from sklearn.metrics import roc_auc_score
-from sklearn.pipeline import make_pipeline, make_union
 
-from .data import load
-from .detector import HEADS, TRAINED, Detector
-from .models import load_gpt2
+from .data import HF, _fetch, clean, load
+from .detector import HEADS, TRAINED, Detector, classifier_probs, load_classifier, logit, sentence_score
+from .models import CACHE, load_gpt2
+from .signal_cache import cached
 from .signals import curvature, token_stats
 
+REWRITES = CACHE / "rewrites"
+BENCH = f"{HF}/wasitaigeneratedcom/ai-detector-benchmark-2026-09/resolve/main/data/benchmark.parquet"
 
-def threshold_at(human_scores, fpr=0.05):
-    return float(np.quantile(human_scores, 1 - fpr, method="higher"))
+
+def rate(hits):
+    """Share and a 95% Wilson interval, as percentages."""
+    n, p, z = len(hits), float(np.mean(hits)), 1.96
+    mid, half = p + z * z / (2 * n), z * np.sqrt(p * (1 - p) / n + z * z / (4 * n * n))
+    lo, hi = [100 * (v / (1 + z * z / n)) for v in (mid - half, mid + half)]
+    return dict(pct=round(100 * p, 1), low=round(max(lo, 0), 1), high=round(min(hi, 100), 1), n=n)
 
 
-def report(scores, labels, threshold):
-    flagged = scores >= threshold
-    return dict(auroc=round(float(roc_auc_score(labels, scores)), 3),
-                ai_caught=round(float(flagged[labels == 1].mean()), 3),
-                humans_wrongly_flagged=round(float(flagged[labels == 0].mean()), 3))
+def head_table(det, texts):
+    sig = cached(texts, det.lm_tok, det.lm, verbose=True)
+    return np.column_stack([det.doc_model.predict_proba([d for d, _ in sig])[:, 1],
+                            classifier_probs(texts, det.clf_tok, det.clf),
+                            [sentence_score(t, det.sent_model)[0] for _, t in sig]])
+
+
+def detect(args):
+    det, out = Detector(), {}
+    rows = load()
+    calib = [r for r in rows if r["split"] == "calib"]
+    human_cal = head_table(det, [r["text"] for r in calib if r["label"] == 0])
+    cuts = np.quantile(human_cal, 0.95, axis=0, method="higher")
+    for era in (2023, 2026):
+        test = [r for r in rows if r["split"] == "test" and r["era"] == era]
+        y = np.array([r["label"] for r in test])
+        heads = head_table(det, [r["text"] for r in test])
+        score = det.combiner.score(heads)
+        table = {n: (heads[:, i], cuts[i]) for i, n in enumerate(HEADS)} | {"combined": (score, det.threshold)}
+        out[str(era)] = {n: dict(auroc=round(float(roc_auc_score(y, s)), 3), ai_caught=rate(s[y == 1] >= t),
+                                 humans_flagged=rate(s[y == 0] >= t)) for n, (s, t) in table.items()}
+        for key in ("domain", "generator"):
+            for v in sorted({r[key] for r in test}):
+                for label, name in ((1, "ai_caught"), (0, "humans_flagged")):
+                    hit = [s >= det.threshold for s, r in zip(score, test) if r[key] == v and r["label"] == label]
+                    if hit:
+                        out[str(era)].setdefault(f"{key}:{v}", {})[name] = rate(hit)
+
+    # Texts the real detectors were run on (September 2026), by another company.
+    import pandas as pd
+
+    b = pd.read_parquet(_fetch(BENCH, CACHE / "data2026" / "benchmark.parquet"))
+    b = b[(b.lang == "en") & b.text.notna() & (b.words >= 40)].copy()
+    first = [" ".join(clean(t).split()[:250]) for t in b.text]
+    b["mini"] = det.combiner.score(head_table(det, first)) >= det.threshold
+    b["kind"] = b.group.str.split("/").str[0]
+    out["benchmark"] = {}
+    for kind, g in b.groupby("kind"):
+        res = {"mini_all_texts": rate(g.mini)}
+        same = g[g.gptzero_label.notna()]
+        if len(same):
+            res |= {"same_texts_mini": rate(same.mini), "same_texts_gptzero": rate(same.gptzero_label == "ai"),
+                    "same_texts_zerogpt": rate(same.zerogpt_label == "ai")}
+        out["benchmark"][kind] = res
+    raw = b[b.kind == "ai_raw"]
+    out["benchmark_by_vendor"] = {v: rate(g.mini) for v, g in raw.groupby("vendor")}
+    out["benchmark_newest"] = {m: rate(g.mini) for m, g in raw.groupby("generator") if len(g) >= 15}
+    (TRAINED / "detect.json").write_text(json.dumps(out, indent=1))
+    print(json.dumps(out, indent=1))
+
+
+def pool(det, count):
+    """AI test texts the detector catches, balanced across eras and models."""
+    test = [r for r in load() if r["split"] == "test" and r["label"] == 1 and r["generator"] != "davinci"
+            and len(r["text"].split()) >= 80]
+    score = det.combiner.score(head_table(det, [r["text"] for r in test]))
+    groups = defaultdict(list)
+    for i in np.random.default_rng(0).permutation(len(test)):
+        if score[i] >= det.threshold:
+            groups[test[i]["generator"]].append(test[i])
+    picked = []
+    while len(picked) < count and any(groups.values()):
+        for g in sorted(groups):
+            if groups[g] and len(picked) < count:
+                picked.append(groups[g].pop())
+    return picked
+
+
+def rewrite(args):
+    from .humanizer import Humanizer
+    from .paraphraser import Paraphraser
+
+    part, parts = map(int, args.shard.split("/"))
+    det = Detector()
+    REWRITES.mkdir(exist_ok=True)
+    path = REWRITES / f"{part}of{parts}.jsonl"
+    done = {json.loads(l)["before"] for l in path.read_text().splitlines()} if path.exists() else set()
+    hum = Humanizer(det, paraphraser=Paraphraser())
+    with path.open("a") as f:
+        for r in pool(det, args.count)[part::parts]:
+            if r["text"] in done:
+                continue
+            d = hum.rewrite(r["text"])
+            f.write(json.dumps(dict(before=r["text"], after=d.text, generator=r["generator"], domain=r["domain"],
+                                    score=[d.before, d.after], changed=d.changed, edits=d.edits)) + "\n")
+            f.flush()
+            print(f"{r['generator']} {d.before:.2f} -> {d.after:.2f} {d.edits[:1]}", flush=True)
+
+
+def judge(args):
+    det = Detector()
+    done = [json.loads(l) for p in sorted(REWRITES.glob("*.jsonl")) for l in p.read_text().splitlines()]
+    humans = [r["text"] for r in load() if r["split"] == "calib" and r["label"] == 0]
+    judges = {"mini_detector": (lambda ts: det.score(ts), det.threshold)}
+
+    tmr = load_classifier(args.tmr)
+    fn = lambda ts: logit(classifier_probs(ts, *tmr))
+    judges["unseen_tmr"] = (fn, np.quantile(fn(humans), 0.95, method="higher"))
+    tok, lm = load_gpt2("gpt2-medium")
+    fn = lambda ts: np.array([curvature(s) for s in token_stats(ts, tok, lm)])
+    judges["unseen_curvature_gpt2_medium"] = (fn, np.quantile(fn(humans[::3]), 0.95, method="higher"))
+
+    out = dict(texts=len(done), paraphrased=sum("paraphrased" in d["edits"] for d in done))
+    for name, (fn, cut) in judges.items():
+        old, new = fn([d["before"] for d in done]) >= cut, fn([d["after"] for d in done]) >= cut
+        out[name] = dict(before=rate(old), after=rate(new), slipped_past=rate(~new[old]) if old.any() else None)
+    (TRAINED / "judge.json").write_text(json.dumps(out, indent=1))
+    print(json.dumps(out, indent=1))
 
 
 def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--humanize", type=int, default=40, help="how many AI test texts to rewrite")
-    ap.add_argument("--paraphrase", action="store_true", help="also test full rewrites (slow)")
-    ap.add_argument("--out", default=str(TRAINED / "results.json"))
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("step", choices=["detect", "rewrite", "judge"])
+    ap.add_argument("--shard", default="0/1")
+    ap.add_argument("--count", type=int, default=500)
+    ap.add_argument("--tmr", default="Oxidane/tmr-ai-text-detector", help="model id or local folder")
+    ap.add_argument("--threads", type=int)
     args = ap.parse_args()
-
-    rows = load()
-    part = {s: [r for r in rows if r["split"] == s] for s in ("train", "calib", "test")}
-    texts = {s: [r["text"] for r in p] for s, p in part.items()}
-    y = {s: np.array([r["label"] for r in p]) for s, p in part.items()}
-    det = Detector()
-    results = {}
-
-    heads_cal, heads = det.head_scores(texts["calib"]), det.head_scores(texts["test"])
-    for i, name in enumerate(HEADS):
-        results[name] = report(heads[:, i], y["test"], threshold_at(heads_cal[y["calib"] == 0, i]))
-    combined = det.score(texts["test"])
-    results["combined"] = report(combined, y["test"], det.threshold)
-    for key in ("domain", "generator"):
-        for value in sorted({r[key] for r in part["test"]}):
-            pick = np.array([r[key] == value for r in part["test"]])
-            ai, human = pick & (y["test"] == 1), pick & (y["test"] == 0)
-            results[f"{key}:{value}"] = {
-                k: round(float((combined[m] >= det.threshold).mean()), 3)
-                for k, m in (("ai_caught", ai), ("humans_wrongly_flagged", human)) if m.any()}
-
-    med_tok, med = load_gpt2("gpt2-medium")
-    curv = lambda ts: np.array([curvature(s) for s in token_stats(ts, med_tok, med, batch_size=4)])
-    tfidf = make_pipeline(make_union(TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True, min_df=2),
-                                     TfidfVectorizer(analyzer="char_wb", ngram_range=(2, 4), sublinear_tf=True, min_df=2)),
-                          LogisticRegression(class_weight="balanced", C=10, max_iter=2000)).fit(texts["train"], y["train"])
-    word = lambda ts: tfidf.predict_proba(ts)[:, 1]
-    unseen = {}
-    for name, fn in (("unseen_curvature_gpt2_medium", curv), ("unseen_tfidf", word)):
-        t = threshold_at(fn(texts["calib"])[y["calib"] == 0])
-        unseen[name] = (fn, t)
-        results[name] = report(fn(texts["test"]), y["test"], t)
-    print(json.dumps(results, indent=1), flush=True)
-
-    if args.humanize:
-        from .humanizer import Humanizer
-
-        pool = [r for r, s in zip(part["test"], combined)
-                if r["label"] == 1 and s >= det.threshold and r["generator"] != "davinci"]
-        pool = [pool[i] for i in np.random.default_rng(0).permutation(len(pool))[:args.humanize]]
-        old = [r["text"] for r in pool]
-        methods = {"small_edits": Humanizer(det)}
-        if args.paraphrase:
-            from .paraphraser import Paraphraser
-
-            methods["paraphrase"] = Humanizer(det, paraphraser=Paraphraser())
-        checks = {"mini_detector": (det.score, det.threshold), **unseen}
-        rate = lambda texts: {n: round(float((fn(texts) >= t).mean()), 3) for n, (fn, t) in checks.items()}
-        results["humanizer_flag_rate"] = {"texts": len(old), "before": rate(old)}
-        results["examples"] = {}
-        for method, hum in methods.items():
-            done = []
-            for i, t in enumerate(old):
-                done.append(hum.rewrite(t))
-                print(f"{method} {i + 1}/{len(old)} {done[-1].before:.2f} -> {done[-1].after:.2f} "
-                      f"changed {done[-1].changed:.0%}", flush=True)
-            results["humanizer_flag_rate"][method] = dict(
-                rate([d.text for d in done]),
-                median_words_changed=round(float(np.median([d.changed for d in done])), 3),
-                paraphrase_accepted=sum("paraphrased" in d.edits for d in done))
-            results["examples"][method] = [dict(before=o, after=d.text, edits=d.edits, score=[d.before, d.after])
-                                           for o, d in zip(old, done)]
-        print(json.dumps(results["humanizer_flag_rate"], indent=1))
-    with open(args.out, "w") as f:
-        json.dump(results, f, indent=1)
+    if args.threads:
+        torch.set_num_threads(args.threads)
+    dict(detect=detect, rewrite=rewrite, judge=judge)[args.step](args)
 
 
 if __name__ == "__main__":

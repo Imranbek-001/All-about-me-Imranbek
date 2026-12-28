@@ -76,7 +76,18 @@ def load_gpt2(name="gpt2"):
     from transformers import GPT2LMHeadModel, GPT2TokenizerFast
 
     folder = model_dir(name)
-    return GPT2TokenizerFast.from_pretrained(folder), GPT2LMHeadModel.from_pretrained(folder).eval()
+    model = GPT2LMHeadModel.from_pretrained(folder).eval()
+    if fast_bf16():
+        model.to(torch.bfloat16)
+    return GPT2TokenizerFast.from_pretrained(folder), model
+
+
+def fast_bf16():
+    """True on CPUs with AMX, where half-size floats run about twice as fast."""
+    try:
+        return "amx_bf16" in Path("/proc/cpuinfo").read_text()
+    except OSError:
+        return False
 
 
 def load_nltk():

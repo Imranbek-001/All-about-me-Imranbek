@@ -1,17 +1,28 @@
-"""Labelled human / AI text from the Fast-DetectGPT paper (MIT licence).
+"""Labelled human / AI text, old (2020-2023 models) and new (2026 models).
 
-Two traps in this data are handled here:
+2023 set: Fast-DetectGPT paper (MIT): news, stories, medical answers.
+2026 set: mild-rgb/eli5-human-vs-ai (CC-BY-4.0) and mild-rgb/aita-human-vs-ai
+(Apache 2.0): explanations and personal stories by seven 2026 models. Their
+human halves are Reddit posts from before ChatGPT, fetched from the original
+public corpora. They stay in the local cache and are not redistributed here.
+
+Traps handled here:
 * Every AI text starts with words copied from its human twin (the prompt), so
   the shared opening is removed from both.
 * The same human texts are reused for each AI model, so the split is by human
   source. Otherwise test texts would also be in the training set.
+* In the 2026 set AI answers run longer, so each human/AI pair is cut to the
+  same length at a sentence end. Otherwise length alone gives the answer away.
 """
 import hashlib
 import json
+import random
 import re
+import tarfile
 import urllib.request
 
 from .models import CACHE
+from .signals import sentence_spans
 
 COMMIT_URL = "https://raw.githubusercontent.com/baoguangsheng/fast-detect-gpt/main/exp_gpt3to4/data"
 DOMAINS = ["xsum", "writing", "pubmed"]
@@ -42,7 +53,7 @@ def _split_of(key):
     return "train" if bucket < 60 else "calib" if bucket < 80 else "test"
 
 
-def load():
+def load_2023():
     """Rows of {text, label (1 = AI), domain, generator, split}."""
     folder = CACHE / "data"
     folder.mkdir(parents=True, exist_ok=True)
@@ -58,8 +69,83 @@ def load():
                 key = domain + clean(original)[:40]
                 split = _split_of(key)
                 if len(ai.split()) >= MIN_WORDS:
-                    rows.append(dict(text=ai, label=1, domain=domain, generator=gen, split=split))
+                    rows.append(dict(text=ai, label=1, domain=domain, generator=gen, split=split, era=2023))
                 if key not in seen and len(human.split()) >= MIN_WORDS:
                     seen.add(key)
-                    rows.append(dict(text=human, label=0, domain=domain, generator="human", split=split))
+                    rows.append(dict(text=human, label=0, domain=domain, generator="human", split=split, era=2023))
     return rows
+
+
+HF = "https://huggingface.co/datasets"
+SCRUPLES = "https://storage.googleapis.com/ai2-mosaic-public/projects/scruples/v1.0/data/anecdotes.tar.gz"
+MAX_WORDS, MIN_WORDS_2026 = 250, 80
+PER_SPLIT = {"train": 1000, "calib": 200, "test": 290}  # human/AI pairs per domain
+
+
+def _fetch(url, path):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if not path.exists():
+        urllib.request.urlretrieve(url, path)
+    return path
+
+
+def crop(text, max_words):
+    """Cut at the last sentence end within max_words. None if nothing fits."""
+    end = 0
+    for _, b in sentence_spans(text):
+        if len(text[:b].split()) > max_words:
+            break
+        end = b
+    return text[:end] if len(text[:end].split()) >= 0.6 * max_words else None
+
+
+def _pairs_to_rows(pairs, domain):
+    rows, used = [], dict.fromkeys(PER_SPLIT, 0)
+    for human, ai, model, split in pairs:
+        split = {"validation": "calib", "dev": "calib"}.get(split, split)
+        if used[split] >= PER_SPLIT[split]:
+            continue
+        n = min(len(human.split()), len(ai.split()), MAX_WORDS)
+        human, ai = crop(human, n), crop(ai, n)
+        if n < MIN_WORDS_2026 or not human or not ai:
+            continue
+        used[split] += 1
+        rows.append(dict(text=human, label=0, domain=domain, generator="human", split=split, era=2026))
+        rows.append(dict(text=ai, label=1, domain=domain, generator=model.split("/")[-1], split=split, era=2026))
+    return rows
+
+
+def load_2026():
+    import pandas as pd
+
+    folder = CACHE / "data2026"
+    read = lambda p: [json.loads(line) for line in p.read_text().splitlines()]
+
+    rows = read(_fetch(f"{HF}/mild-rgb/aita-human-vs-ai/resolve/main/dataset.jsonl", folder / "aita.jsonl"))
+    posts = {}
+    with tarfile.open(_fetch(SCRUPLES, folder / "scruples.tar.gz")) as tar:
+        for member in tar.getmembers():
+            if member.name.endswith(".jsonl"):
+                for line in tar.extractfile(member):
+                    r = json.loads(line)
+                    posts[r["post_id"]] = r["text"]
+    pairs = [(clean(posts[r["q_id"]]), clean(r["text"]), r["generator"], r["split"])
+             for r in rows if r["label"] == "ai" and r["q_id"] in posts]
+    random.Random(0).shuffle(pairs)
+    out = _pairs_to_rows(pairs, "aita")
+
+    # The ELI5 cards list no usable text ids, so humans here are other answers
+    # from the same forum and period, not answers to the same question.
+    rows = read(_fetch(f"{HF}/mild-rgb/eli5-human-vs-ai/resolve/main/dataset.jsonl", folder / "eli5.jsonl"))
+    answers = pd.read_parquet(_fetch(f"{HF}/sentence-transformers/eli5/resolve/main/pair/train-00000-of-00001.parquet",
+                                     folder / "eli5_pairs.parquet"))["answer"].drop_duplicates()
+    answers = [a for a in answers if len(a.split()) >= 100 and "http" not in a and "_URL" not in a]
+    random.Random(0).shuffle(answers)
+    ai = [r for r in rows if r["label"] == "ai"]
+    random.Random(0).shuffle(ai)
+    pairs = [(clean(h), clean(r["text"]), r["model"], r["split"]) for h, r in zip(answers, ai)]
+    return out + _pairs_to_rows(pairs, "eli5")
+
+
+def load(era=None):
+    return (load_2023() if era != 2026 else []) + (load_2026() if era != 2023 else [])

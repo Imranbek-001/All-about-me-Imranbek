@@ -15,7 +15,7 @@ import torch
 from sklearn.linear_model import LogisticRegression
 
 from .data import clean
-from .models import CACHE, load_gpt2
+from .models import CACHE, fast_bf16, load_gpt2
 from .signals import document_features, sentence_table, token_stats
 
 TRAINED = CACHE / "trained"
@@ -37,22 +37,44 @@ def logit(p):
 
 
 class Combiner:
-    """Calibrates each head on its own, then averages them.
+    """Calibrates each head, then takes a weighted average.
 
-    A joint regression gave the sentence head a negative weight, because it
-    overlaps with the predictability head. That would mean "more AI-looking
-    sentences, lower AI score", so every head gets an equal, positive say.
+    Weights are learned but never fall below MIN_WEIGHT. A free regression gave
+    the sentence head a negative weight, because it overlaps with the
+    predictability head, and that would mean "more AI-looking sentences, lower
+    AI score".
     """
 
+    MIN_WEIGHT = 0.1
+
     def fit(self, heads, labels):
+        from scipy.optimize import minimize
+
+        labels = np.asarray(labels)
         self.scales = [LogisticRegression(class_weight="balanced").fit(logit(heads[:, [i]]), labels)
                        for i in range(heads.shape[1])]
-        assert all(m.coef_[0, 0] > 0 for m in self.scales)
+        z, sign = self._calibrated(heads), np.where(labels == 1, 1.0, -1.0)
+        balance = np.where(labels == 1, 0.5 / (labels == 1).sum(), 0.5 / (labels == 0).sum())
+        loss = lambda w: (balance * np.logaddexp(0, -sign * (z @ w[:-1] + w[-1]))).sum()
+        n = heads.shape[1]
+        best = minimize(loss, np.r_[np.full(n, 1 / n), 0.0], method="L-BFGS-B",
+                        bounds=[(self.MIN_WEIGHT, None)] * n + [(None, None)]).x
+        self.weights, self.bias = best[:-1], best[-1]
         return self
 
+    def _calibrated(self, heads):
+        return np.column_stack([m.decision_function(logit(heads[:, [i]])) for i, m in enumerate(self.scales)])
+
     def score(self, heads):
-        z = np.mean([m.decision_function(logit(heads[:, [i]])) for i, m in enumerate(self.scales)], axis=0)
-        return 1 / (1 + np.exp(-z))
+        return 1 / (1 + np.exp(-(self._calibrated(heads) @ self.weights + self.bias)))
+
+
+def load_classifier(folder=None):
+    from transformers import AutoModelForSequenceClassification, AutoTokenizer
+
+    folder = folder or TRAINED / "classifier"
+    model = AutoModelForSequenceClassification.from_pretrained(folder).float().eval()
+    return AutoTokenizer.from_pretrained(folder), model
 
 
 @torch.inference_mode()
@@ -61,9 +83,11 @@ def classifier_probs(texts, tokenizer, model, batch_size=16):
     order = sorted(range(len(texts)), key=lambda i: len(texts[i]))
     for b in range(0, len(order), batch_size):
         idx = order[b:b + batch_size]
-        enc = tokenizer([texts[i] for i in idx], truncation=True, max_length=256,
+        enc = tokenizer([texts[i] for i in idx], truncation=True, max_length=320,
                         padding=True, return_tensors="pt")
-        probs[idx] = torch.softmax(model(**enc).logits, -1)[:, 1].numpy()
+        with torch.autocast("cpu", torch.bfloat16, enabled=fast_bf16()):
+            logits = model(**enc).logits
+        probs[idx] = torch.softmax(logits.float(), -1)[:, 1].numpy()
     return probs
 
 
@@ -78,13 +102,10 @@ def sentence_score(rows, sentence_model):
 
 class Detector:
     def __init__(self):
-        from transformers import RobertaForSequenceClassification, RobertaTokenizerFast
-
         if not (TRAINED / "heads.pkl").exists():
             raise SystemExit("No trained detector found. Run: python -m lab.train")
         self.lm_tok, self.lm = load_gpt2("gpt2")
-        self.clf_tok = RobertaTokenizerFast.from_pretrained(TRAINED / "classifier")
-        self.clf = RobertaForSequenceClassification.from_pretrained(TRAINED / "classifier").eval()
+        self.clf_tok, self.clf = load_classifier()
         saved = pickle.loads((TRAINED / "heads.pkl").read_bytes())  # our own file, written by train.py
         self.doc_model, self.sent_model = saved["doc"], saved["sentence"]
         self.combiner, self.threshold = saved["combiner"], saved["threshold"]
