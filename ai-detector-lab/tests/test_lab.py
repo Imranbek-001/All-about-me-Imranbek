@@ -123,3 +123,10 @@ def test_broken_supplementals_are_dropped():
     good = "I repair old radios with my uncle on Sundays. " * 12
     assert usable(good.strip())
     assert not usable(good + "Word count: 108.") and not usable(good + "And then I") and not usable("Too short.")
+
+
+def test_split_units_keeps_everything():
+    from lab.humanizer import split_units
+    text = "One is here. Two is here. Three is here. Four is here. Five is here."
+    units = split_units(text)
+    assert " ".join(units) == text and len(units) == 2

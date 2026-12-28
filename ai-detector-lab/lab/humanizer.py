@@ -219,23 +219,39 @@ class Humanizer:
         return text, score
 
     def rewrite(self, text, target=None):
-        text = clean(text)
         target = self.detector.threshold * 0.5 if target is None else target
+        if self.paraphraser:
+            return self._full_rewrite(text, target)
+        return self._small_edits(clean(text), target)
+
+    def _full_rewrite(self, text, target, passes=2):
+        """Rewrite a few sentences at a time and keep the mix the detector likes best.
+
+        Only rewrites that passed the paraphraser's checks are offered, and there
+        are no word swaps afterwards: those read badly.
+        """
+        paragraphs = [split_units(clean(p)) for p in re.split(r"\n\s*\n", text) if p.strip()]
+        old = [u for p in paragraphs for u in p]
+        options = [[t for t, _ in self.paraphraser.candidates(u, seed=i)] for i, u in enumerate(old)]
+        now = list(old)
+        before = score = float(self.detector.score([" ".join(old)])[0])
+        for _ in range(passes):
+            for i, new in enumerate(options):
+                if score < target or not new:
+                    continue
+                scores = self.detector.score([" ".join(now[:i] + [t] + now[i + 1:]) for t in new])
+                best = int(np.argmin(scores))
+                if scores[best] < score - 1e-4:
+                    now[i], score = new[best], float(scores[best])
+        units = iter(now)
+        out = "\n\n".join(" ".join(next(units) for _ in p) for p in paragraphs)
+        changed = sum(a != b for a, b in zip(old, now))
+        edits = [f"paraphrased {changed} of {len(old)} parts"] if changed else []
+        return Result(out, before, score, edits, changed_share(" ".join(old), " ".join(now)))
+
+    def _small_edits(self, text, target):
         original, edits = text, []
         before = score = float(self.detector.score([text])[0])
-
-        if self.paraphraser and score >= target:
-            for seed in range(2):  # always from the original, so mistakes don't pile up
-                options = [t for t, _ in self.paraphraser.candidates(original, seed=seed)]
-                if options:
-                    scores = self.detector.score(options)
-                    best = int(np.argmin(scores))
-                    if scores[best] < score:
-                        text, score = options[best], float(scores[best])
-                        edits[:] = ["paraphrased"]
-                if score < self.detector.threshold:
-                    break
-
         if score >= target:  # wording that is plainer anyway, so take all of it
             for _ in range(40):
                 option = next(iter(phrase_edits(text)), None)
@@ -281,6 +297,17 @@ class Humanizer:
                 used |= {word, new}
                 edits.append(f"{word} -> {new}")
         return _fix_article(apply_swaps(text, chosen)), score
+
+
+def split_units(paragraph, size=2):
+    """Groups of neighbouring sentences: small enough for a small model to rewrite without drifting."""
+    s = [paragraph[a:b].strip() for a, b in sentence_spans(paragraph)]
+    s = [x for x in s if x]
+    units = [s[i:i + size] for i in range(0, len(s), size)]
+    if len(units) > 1 and len(units[-1]) == 1:
+        tail = units.pop()
+        units[-1] += tail
+    return [" ".join(u) for u in units]
 
 
 def apply_swaps(text, swaps):
