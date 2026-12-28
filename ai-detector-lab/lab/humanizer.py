@@ -1,6 +1,7 @@
 """Rewrites text to lower the mini detector's score, step by step.
 
-It is a guided search: propose small edits, keep the ones that lower the score.
+It is a guided search: propose changes, keep the ones that lower the score.
+  0. Paraphrase (optional): a small language model rewrites the whole text.
   1. Plain-English pass: swap stock AI phrases, add contractions.
   2. Rhythm pass: join or split sentences so lengths vary more.
   3. Word pass: WordNet synonyms that a masked language model says fit.
@@ -199,8 +200,8 @@ def inflect(verb_or_noun, tag):
 
 
 class Humanizer:
-    def __init__(self, detector, max_changed=0.25):
-        self.detector, self.max_changed = detector, max_changed
+    def __init__(self, detector, max_changed=0.25, paraphraser=None):
+        self.detector, self.max_changed, self.paraphraser = detector, max_changed, paraphraser
         self.swapper = WordSwapper()
 
     def _greedy(self, text, score, make, edits, target, rounds):
@@ -222,6 +223,18 @@ class Humanizer:
         target = self.detector.threshold * 0.5 if target is None else target
         original, edits = text, []
         before = score = float(self.detector.score([text])[0])
+
+        if self.paraphraser and score >= target:
+            for seed in range(2):  # always from the original, so mistakes don't pile up
+                options = [t for t, _ in self.paraphraser.candidates(original, seed=seed)]
+                if options:
+                    scores = self.detector.score(options)
+                    best = int(np.argmin(scores))
+                    if scores[best] < score:
+                        text, score = options[best], float(scores[best])
+                        edits[:] = ["paraphrased"]
+                if score < self.detector.threshold:
+                    break
 
         if score >= target:  # wording that is plainer anyway, so take all of it
             for _ in range(40):

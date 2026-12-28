@@ -31,9 +31,11 @@ The three scores are calibrated separately and averaged. It also reports invisib
 
 ## The humanizer
 
-It searches for small edits that lower the detector's score: plainer phrases, contractions, joined or split sentences, and synonyms checked by a language model. It leaves names, numbers and quotes alone.
+By default, a small open language model (Qwen2.5-1.5B-Instruct) first rewrites the whole text. Rewrites that change numbers, drop names or drift in meaning are thrown out. **This step has not been fully tested yet**, and the checks can miss factual mistakes.
 
-Share of 40 AI texts flagged before and after:
+It then searches for small edits that lower the detector's score: plainer phrases, contractions, joined or split sentences, and synonyms checked by a language model. It leaves names, numbers and quotes alone.
+
+Share of 40 AI texts flagged before and after **small edits only**:
 
 | Detector | Before | After |
 |---|---|---|
@@ -41,7 +43,7 @@ Share of 40 AI texts flagged before and after:
 | Unseen: Fast-DetectGPT score on GPT-2 Medium | 50% | 40% |
 | Unseen: TF-IDF word classifier | 90% | 92.5% |
 
-**It mostly fails.** A looser version lowered scores more, but changed facts ("millions of years" became "billions"), so those swaps are blocked. Read every rewrite before using it.
+**Small edits mostly fail.** A looser version lowered scores more, but changed facts ("millions of years" became "billions"), so those swaps are blocked. Read every rewrite before using it.
 
 ## Use it
 
@@ -49,8 +51,10 @@ Share of 40 AI texts flagged before and after:
 pip install -r requirements.txt
 python -m lab.train              # downloads about 900 MB, then trains; 10-20 min on 4 CPU cores
 python cli.py detect essay.txt
-python cli.py humanize essay.txt
+python cli.py humanize essay.txt                 # downloads about 3 GB the first time
+python cli.py humanize --small-edits essay.txt   # faster, much weaker
 python -m lab.evaluate           # reproduces the tables; downloads another 1.5 GB
+python -m lab.evaluate --paraphrase   # also tests full rewrites (slow)
 python -m pytest
 ```
 

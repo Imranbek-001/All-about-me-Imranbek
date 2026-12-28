@@ -7,6 +7,8 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("command", choices=["detect", "humanize"])
     ap.add_argument("file", nargs="?", help="text file; reads standard input if omitted")
+    ap.add_argument("--small-edits", action="store_true",
+                    help="humanize without the paraphrasing model (faster, much weaker)")
     args = ap.parse_args()
     text = open(args.file, encoding="utf-8").read() if args.file else sys.stdin.read()
     if not text.strip():
@@ -31,7 +33,12 @@ def main():
     else:
         from lab.humanizer import Humanizer
 
-        r = Humanizer(det).rewrite(text)
+        writer = None
+        if not args.small_edits:
+            from lab.paraphraser import Paraphraser
+
+            writer = Paraphraser()
+        r = Humanizer(det, paraphraser=writer).rewrite(text)
         print(r.text)
         print(f"\nMini detector score {r.before:.2f} -> {r.after:.2f} (flags at {det.threshold:.2f}), "
               f"{r.changed:.0%} of words changed\nEdits: {'; '.join(r.edits) or 'none'}", file=sys.stderr)

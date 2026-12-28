@@ -34,6 +34,7 @@ def report(scores, labels, threshold):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--humanize", type=int, default=40, help="how many AI test texts to rewrite")
+    ap.add_argument("--paraphrase", action="store_true", help="also test full rewrites (slow)")
     ap.add_argument("--out", default=str(TRAINED / "results.json"))
     args = ap.parse_args()
 
@@ -73,25 +74,32 @@ def main():
     if args.humanize:
         from .humanizer import Humanizer
 
-        hum = Humanizer(det)
         pool = [r for r, s in zip(part["test"], combined)
                 if r["label"] == 1 and s >= det.threshold and r["generator"] != "davinci"]
         pool = [pool[i] for i in np.random.default_rng(0).permutation(len(pool))[:args.humanize]]
-        done = []
-        for i, r in enumerate(pool):
-            done.append(hum.rewrite(r["text"]))
-            print(f"{i + 1}/{len(pool)} {done[-1].before:.2f} -> {done[-1].after:.2f} "
-                  f"changed {done[-1].changed:.0%}", flush=True)
-        old, new = [r["text"] for r in pool], [d.text for d in done]
-        summary = dict(texts=len(pool), median_words_changed=round(float(np.median([d.changed for d in done])), 3),
-                       mini_detector=dict(before=1.0, after=round(float((det.score(new) >= det.threshold).mean()), 3)))
-        for name, (fn, t) in unseen.items():
-            summary[name] = dict(before=round(float((fn(old) >= t).mean()), 3),
-                                 after=round(float((fn(new) >= t).mean()), 3))
-        results["humanizer_flag_rate"] = summary
-        results["examples"] = [dict(before=o, after=d.text, edits=d.edits, score=[d.before, d.after])
-                               for o, d in list(zip(old, done))[:8]]
-        print(json.dumps(summary, indent=1))
+        old = [r["text"] for r in pool]
+        methods = {"small_edits": Humanizer(det)}
+        if args.paraphrase:
+            from .paraphraser import Paraphraser
+
+            methods["paraphrase"] = Humanizer(det, paraphraser=Paraphraser())
+        checks = {"mini_detector": (det.score, det.threshold), **unseen}
+        rate = lambda texts: {n: round(float((fn(texts) >= t).mean()), 3) for n, (fn, t) in checks.items()}
+        results["humanizer_flag_rate"] = {"texts": len(old), "before": rate(old)}
+        results["examples"] = {}
+        for method, hum in methods.items():
+            done = []
+            for i, t in enumerate(old):
+                done.append(hum.rewrite(t))
+                print(f"{method} {i + 1}/{len(old)} {done[-1].before:.2f} -> {done[-1].after:.2f} "
+                      f"changed {done[-1].changed:.0%}", flush=True)
+            results["humanizer_flag_rate"][method] = dict(
+                rate([d.text for d in done]),
+                median_words_changed=round(float(np.median([d.changed for d in done])), 3),
+                paraphrase_accepted=sum("paraphrased" in d.edits for d in done))
+            results["examples"][method] = [dict(before=o, after=d.text, edits=d.edits, score=[d.before, d.after])
+                                           for o, d in zip(old, done)]
+        print(json.dumps(results["humanizer_flag_rate"], indent=1))
     with open(args.out, "w") as f:
         json.dump(results, f, indent=1)
 

@@ -86,3 +86,13 @@ def test_every_head_pushes_the_score_up():
 def test_contractions_only_at_clause_start():
     assert not list(phrase_edits("The mystery shrouding it is further deepened."))
     assert next(phrase_edits("He left because it is late."))[0] == "He left because it's late."
+
+
+def test_fact_checks():
+    from lab.paraphraser import keeps_facts
+
+    old = "Last year the mayor of Paris, Anne Hidalgo, planted 1,200 trees along the river."
+    assert keeps_facts(old, "The mayor of Paris, Anne Hidalgo, had 1200 trees planted by the river last year.")
+    assert not keeps_facts(old, "The mayor of Paris, Anne Hidalgo, had 1300 trees planted by the river last year.")
+    assert not keeps_facts(old, "The mayor of London, Anne Hidalgo, had 1200 trees planted by the river last year.")
+    assert not keeps_facts(old, "The mayor planted 1200 trees.")
