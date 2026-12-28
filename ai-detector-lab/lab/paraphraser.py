@@ -10,7 +10,7 @@ import re
 import torch
 
 from .data import clean
-from .models import CACHE
+from .models import CACHE, fast_bf16
 
 os.environ.setdefault("HF_HUB_DISABLE_XET", "1")  # plain HTTPS downloads work behind more firewalls
 
@@ -41,12 +41,13 @@ def keeps_facts(old, new):
 
 
 class Paraphraser:
-    def __init__(self):
+    def __init__(self, writer=WRITER):
         from transformers import AutoModel, AutoModelForCausalLM, AutoTokenizer
 
         folder = str(CACHE / "hf")
-        self.tok = AutoTokenizer.from_pretrained(WRITER, cache_dir=folder, padding_side="left")
-        self.lm = AutoModelForCausalLM.from_pretrained(WRITER, cache_dir=folder, dtype=torch.float32).eval()
+        self.tok = AutoTokenizer.from_pretrained(writer, cache_dir=folder, padding_side="left")
+        self.lm = AutoModelForCausalLM.from_pretrained(
+            writer, cache_dir=folder, dtype=torch.bfloat16 if fast_bf16() else torch.float32).eval()
         self.sim_tok = AutoTokenizer.from_pretrained(MEANING, cache_dir=folder)
         self.sim = AutoModel.from_pretrained(MEANING, cache_dir=folder).eval()
 
@@ -63,8 +64,8 @@ class Paraphraser:
         """Up to n rewrites that pass every check, as (text, similarity)."""
         torch.manual_seed(seed)
         chat = self.tok.apply_chat_template([{"role": "user", "content": PROMPT + text}],
-                                            tokenize=False, add_generation_prompt=True)
-        enc = self.tok(chat, return_tensors="pt")
+                                            tokenize=False, add_generation_prompt=True, enable_thinking=False)
+        enc = self.tok(chat, return_tensors="pt", add_special_tokens=False)
         length = len(self.tok(text)["input_ids"])
         out = self.lm.generate(**enc, do_sample=True, temperature=1.0, top_p=0.95, num_return_sequences=n,
                                max_new_tokens=int(length * 1.5) + 20)
