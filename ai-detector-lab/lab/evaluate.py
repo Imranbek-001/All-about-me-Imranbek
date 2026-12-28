@@ -16,14 +16,13 @@ import numpy as np
 import torch
 from sklearn.metrics import roc_auc_score
 
-from .data import HF, _fetch, clean, load
+from .data import load, load_benchmark
 from .detector import HEADS, TRAINED, Detector, classifier_probs, load_classifier, logit, sentence_score
 from .models import CACHE, load_gpt2
 from .signal_cache import cached
 from .signals import curvature, token_stats
 
 REWRITES = CACHE / "rewrites"
-BENCH = f"{HF}/wasitaigeneratedcom/ai-detector-benchmark-2026-09/resolve/main/data/benchmark.parquet"
 
 
 def rate(hits):
@@ -47,7 +46,7 @@ def detect(args):
     calib = [r for r in rows if r["split"] == "calib"]
     human_cal = head_table(det, [r["text"] for r in calib if r["label"] == 0])
     cuts = np.quantile(human_cal, 0.95, axis=0, method="higher")
-    for era in (2023, 2026):
+    for era in (2023, 2026, "academic"):
         test = [r for r in rows if r["split"] == "test" and r["era"] == era]
         y = np.array([r["label"] for r in test])
         heads = head_table(det, [r["text"] for r in test])
@@ -63,13 +62,9 @@ def detect(args):
                         out[str(era)].setdefault(f"{key}:{v}", {})[name] = rate(hit)
 
     # Texts the real detectors were run on (September 2026), by another company.
-    import pandas as pd
-
-    b = pd.read_parquet(_fetch(BENCH, CACHE / "data2026" / "benchmark.parquet"))
-    b = b[(b.lang == "en") & b.text.notna() & (b.words >= 40)].copy()
-    first = [" ".join(clean(t).split()[:250]) for t in b.text]
-    b["mini"] = det.combiner.score(head_table(det, first)) >= det.threshold
-    b["kind"] = b.group.str.split("/").str[0]
+    b = load_benchmark()
+    b = b[b.role == "test"].copy()
+    b["mini"] = det.combiner.score(head_table(det, list(b.text))) >= det.threshold
     out["benchmark"] = {}
     for kind, g in b.groupby("kind"):
         res = {"mini_all_texts": rate(g.mini)}
@@ -80,7 +75,7 @@ def detect(args):
         out["benchmark"][kind] = res
     raw = b[b.kind == "ai_raw"]
     out["benchmark_by_vendor"] = {v: rate(g.mini) for v, g in raw.groupby("vendor")}
-    out["benchmark_newest"] = {m: rate(g.mini) for m, g in raw.groupby("generator") if len(g) >= 15}
+    out["benchmark_newest"] = {m: rate(g.mini) for m, g in raw.groupby("generator") if g.brand_new.any() and len(g) >= 10}
     (TRAINED / "detect.json").write_text(json.dumps(out, indent=1))
     print(json.dumps(out, indent=1))
 

@@ -4,7 +4,7 @@ A learning project: a mini AI-text detector modelled on GPTZero, Originality.ai 
 
 The three companies' code and models are private. Each part here imitates what the company has said publicly. **It is not their software, and its scores do not predict theirs.**
 
-> **Upgrade in progress.** The code now trains on text from 2026 AI models and uses DeBERTa-v3-small as its classifier. The new version has not been tested yet. **All results below are from the first version**, which only learned from AI up to GPT-4 and may miss newer AI.
+> **Upgrade in progress.** The code now trains on text from 2026 AI models, including essays and research papers, and uses DeBERTa-v3-small as its classifier. The new version has not been tested yet. **All results below are from the first version**, which only learned from AI up to GPT-4 and may miss newer AI.
 
 ## The detector
 
@@ -69,3 +69,4 @@ A detector score is not proof of who wrote something. One study found seven dete
 - Originality.ai: [how its detection works](https://originality.ai/blog/how-does-ai-content-detection-work)
 - Open-source code read for this project: [Fast-DetectGPT](https://github.com/baoguangsheng/fast-detect-gpt) (MIT, also the source of the training data), [Binoculars](https://github.com/ahans30/Binoculars) (BSD-3)
 - 2026 data: [ELI5 Human vs AI](https://huggingface.co/datasets/mild-rgb/eli5-human-vs-ai) (CC-BY-4.0), [AITA Human vs AI](https://huggingface.co/datasets/mild-rgb/aita-human-vs-ai) (Apache 2.0), human stories from [Scruples](https://github.com/allenai/scruples), and the [WasItAIGenerated benchmark](https://huggingface.co/datasets/wasitaigeneratedcom/ai-detector-benchmark-2026-09) with real GPTZero, ZeroGPT and Pangram verdicts
+- Essays and papers: [ChatGPT-Detector-Bias](https://github.com/Weixin-Liang/ChatGPT-Detector-Bias) (real college, school and TOEFL essays, research abstracts), [ai-text-detection](https://github.com/lukitukixx/ai-text-detection) (Claude and Gemini texts, December 2026), [TextSight benchmark](https://huggingface.co/datasets/textsightai/ai-text-detection-benchmark-2026) (CC-BY-SA-4.0). Texts are downloaded when you train and are not stored in this repo.

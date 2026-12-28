@@ -147,5 +147,74 @@ def load_2026():
     return out + _pairs_to_rows(pairs, "eli5")
 
 
+LIANG = "https://raw.githubusercontent.com/Weixin-Liang/ChatGPT-Detector-Bias/main/Data_and_Results"
+CLAUDE_GEMINI = "https://raw.githubusercontent.com/lukitukixx/ai-text-detection/main/data_generated"
+TEXTSIGHT = f"{HF}/textsightai/ai-text-detection-benchmark-2026/resolve/main/data"
+BENCH = f"{HF}/wasitaigeneratedcom/ai-detector-benchmark-2026-09/resolve/main/data/benchmark.parquet"
+BRAND_NEW = r"gpt-6|opus-5\.5|fable-5\.1|gemini-3\.8|grok-4\.7|deepseek-v4\.1"  # test only
+
+
+def load_benchmark():
+    """English benchmark texts, with a `role`: test texts are never trained on.
+
+    Test = everything the real GPTZero judged, plus the newest AI models.
+    """
+    import pandas as pd
+
+    b = pd.read_parquet(_fetch(BENCH, CACHE / "data2026" / "benchmark.parquet"))
+    b = b[(b.lang == "en") & b.text.notna() & (b.words >= 40)].copy()
+    b["text"] = [" ".join(clean(t).split()[:MAX_WORDS]) for t in b.text]
+    b["kind"] = b.group.str.split("/").str[0]
+    b["brand_new"] = b.generator.fillna("").str.contains(BRAND_NEW)
+    b["role"] = "train"
+    b.loc[b.gptzero_label.notna() | b.brand_new | ~b.kind.isin(["human", "ai_raw"]), "role"] = "test"
+    return b
+
+
+def load_academic():
+    """Essays, research papers and reference writing.
+
+    The 70 real college application essays are test only.
+    """
+    folder, items = CACHE / "data2026", []
+    lines = lambda url, name: [json.loads(x) for x in _fetch(url, folder / name).read_text().splitlines()]
+    add = lambda text, label, domain, gen, split=None: items.append((clean(text), label, domain, gen, split))
+
+    for name, side, label, domain, split in [
+            ("CollegeEssay_real_70", "Human_Data", 0, "college essay", "test"),
+            ("HewlettStudentEssay_real_88", "Human_Data", 0, "school essay", None),
+            ("TOEFL_real_91", "Human_Data", 0, "non-native essay", None),
+            ("CS224N_real_145", "Human_Data", 0, "research abstract", None),
+            ("CollegeEssay_gpt3_31", "GPT_Data", 1, "college essay", None),
+            ("CollegeEssay_gpt3PromptEng_31", "GPT_Data", 1, "college essay", None),
+            ("CS224N_gpt3PromptEng_145", "GPT_Data", 1, "research abstract", None)]:
+        path = _fetch(f"{LIANG}/{side}/{name}/data.json", folder / "liang" / f"{name}.json")
+        for r in json.loads(path.read_text()):
+            add(r["document"], label, domain, "gpt-3.5" if label else "human", split)
+    for name in ("claude", "gemini"):
+        for r in lines(f"{CLAUDE_GEMINI}/{name}.jsonl", f"{name}.jsonl"):
+            add(r["text"], 1, r["kind"], r["model"])
+    for r in lines(f"{TEXTSIGHT}/ai_generated_2026-09-29.jsonl", "ts_ai_generated_2026-09-29.jsonl"):
+        add(r["text"], 1, "reference", r["source"])
+    for name, domain in (("human_pmc_ccby_nonanglophone", "research paper"), ("human_wikipedia_pre2022", "reference")):
+        for r in lines(f"{TEXTSIGHT}/{name}.jsonl", f"ts_{name}.jsonl"):
+            add(r["text"], 0, domain, "human")
+    b = load_benchmark()
+    for r in b[b.role == "train"].itertuples():
+        add(r.text, int(r.kind != "human"), "benchmark", r.generator if r.kind != "human" else "human")
+
+    test_texts = {t[:200] for t in b[b.role == "test"].text}
+    rows, seen = [], set()
+    for text, label, domain, gen, split in items:
+        text = crop(text, MAX_WORDS) or " ".join(text.split()[:MAX_WORDS])
+        if len(text.split()) < 40 or text[:200] in seen or text[:200] in test_texts:
+            continue
+        seen.add(text[:200])
+        rows.append(dict(text=text, label=label, domain=domain, generator=gen, era="academic",
+                         split=split or _split_of(text[:200])))
+    return rows
+
+
 def load(era=None):
-    return (load_2023() if era != 2026 else []) + (load_2026() if era != 2023 else [])
+    parts = {2023: load_2023, 2026: load_2026, "academic": load_academic}
+    return [r for name, fn in parts.items() if era in (None, name) for r in fn()]

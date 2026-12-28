@@ -1,11 +1,12 @@
-"""Train the detector in three steps.
+"""Train the detector step by step.
 
   python -m lab.train signals      GPT-2 signals for every text (resumable)
   python -m lab.train classifier   fine-tune DeBERTa-v3-small
+  python -m lab.train essays       extra round on essays and research papers
   python -m lab.train fit          fit the simple heads, combiner, threshold
 
 `signals` and `classifier` don't depend on each other, so they can run at the
-same time. `python -m lab.train` runs all three.
+same time. `python -m lab.train` runs everything.
 
 Heads learn from `train`. The combiner and the threshold are fitted on `calib`,
 which the heads never saw. `test` is only used by evaluate.py.
@@ -29,6 +30,7 @@ from .signal_cache import cached
 
 BASE = "microsoft/deberta-v3-small"  # pre-trained ELECTRA-style, the method Originality.ai describes
 SEED, EPOCHS, BATCH, LR, MAX_TOKENS = 0, 2, 16, 3e-5, 320
+ESSAY_LR, REPLAY = 1.5e-5, 800  # older texts mixed in, so the essay round does not erase them
 SIMPLE_HEAD_TEXTS = 500  # per era; these heads have only a handful of weights
 MAX_FPR = 0.05
 
@@ -40,7 +42,7 @@ def split(rows, name):
 def simple_head_rows(rows):
     train = split(rows, "train")
     random.Random(SEED).shuffle(train)
-    return [r for era in (2023, 2026) for r in [x for x in train if x["era"] == era][:SIMPLE_HEAD_TEXTS]]
+    return [r for era in (2023, 2026, "academic") for r in [x for x in train if x["era"] == era][:SIMPLE_HEAD_TEXTS]]
 
 
 def signals(rows):
@@ -60,20 +62,30 @@ def batches(lengths, rng):
 
 
 def classifier(rows):
+    fine_tune([r for r in split(rows, "train") if r["era"] != "academic"], BASE, LR, EPOCHS)
+
+
+def essays(rows):
+    train = split(rows, "train")
+    random.Random(SEED).shuffle(train)
+    old = [r for r in train if r["era"] != "academic"][:REPLAY]
+    fine_tune([r for r in train if r["era"] == "academic"] + old, TRAINED / "classifier", ESSAY_LR, 2)
+
+
+def fine_tune(train, base, lr, epochs):
     from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
     torch.manual_seed(SEED)
     rng = np.random.default_rng(SEED)
-    train = split(rows, "train")
-    tok = AutoTokenizer.from_pretrained(BASE, cache_dir=str(CACHE / "hf"))
+    tok = AutoTokenizer.from_pretrained(base, cache_dir=str(CACHE / "hf"))
     model = AutoModelForSequenceClassification.from_pretrained(
-        BASE, num_labels=2, cache_dir=str(CACHE / "hf")).float().train()
+        base, num_labels=2, cache_dir=str(CACHE / "hf")).float().train()
     enc = [tok(r["text"], truncation=True, max_length=MAX_TOKENS)["input_ids"] for r in train]
     y = np.array([r["label"] for r in train])
     weight = torch.tensor([len(y) / (2 * (y == c).sum()) for c in (0, 1)], dtype=torch.float)
     loss_fn = torch.nn.CrossEntropyLoss(weight=weight)
-    opt = torch.optim.AdamW(model.parameters(), lr=LR, weight_decay=0.01)
-    plan = [b for _ in range(EPOCHS) for b in batches([len(e) for e in enc], rng)]
+    opt = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=0.01)
+    plan = [b for _ in range(epochs) for b in batches([len(e) for e in enc], rng)]
     total = len(plan)
     sched = torch.optim.lr_scheduler.LambdaLR(
         opt, lambda s: min((s + 1) / (0.1 * total), max(0.0, (total - s) / (0.9 * total))))
@@ -118,7 +130,7 @@ def fit(rows):
 
 
 def main():
-    steps = dict(signals=signals, classifier=classifier, fit=fit)
+    steps = dict(signals=signals, classifier=classifier, essays=essays, fit=fit)
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("step", nargs="?", choices=list(steps))
     ap.add_argument("--threads", type=int, help="CPU threads for this step")
