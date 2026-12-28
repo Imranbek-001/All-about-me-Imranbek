@@ -33,7 +33,7 @@ The three scores are calibrated separately, then combined with weights that can'
 
 ## The humanizer
 
-By default, a small open language model (Qwen2.5-1.5B-Instruct) first rewrites the whole text. Rewrites that change numbers, drop names or drift in meaning are thrown out. **This step has not been fully tested yet**, and the checks can miss factual mistakes.
+By default, a small open language model (Qwen3.5-2B) rewrites the text two or three sentences at a time. Rewrites that change numbers, drop names, or add, lose or garble a sentence are thrown out. **This step has not been fully tested yet**, and the checks can miss factual mistakes.
 
 It then searches for small edits that lower the detector's score: plainer phrases, contractions, joined or split sentences, and synonyms checked by a language model. It leaves names, numbers and quotes alone.
 

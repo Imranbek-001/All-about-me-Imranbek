@@ -131,7 +131,7 @@ def judge(args):
     fn = lambda ts: np.array([curvature(s) for s in token_stats(ts, tok, lm)])
     judges["unseen_curvature_gpt2_medium"] = (fn, np.quantile(fn(humans[::3]), 0.95, method="higher"))
 
-    out = dict(texts=len(done), paraphrased=sum("paraphrased" in d["edits"] for d in done))
+    out = dict(texts=len(done), paraphrased=sum(d["changed"] > 0 for d in done))
     for name, (fn, cut) in judges.items():
         old, new = fn([d["before"] for d in done]) >= cut, fn([d["after"] for d in done]) >= cut
         out[name] = dict(before=rate(old), after=rate(new), slipped_past=rate(~new[old]) if old.any() else None)

@@ -16,7 +16,7 @@ from .models import CACHE, fast_bf16
 
 os.environ.setdefault("HF_HUB_DISABLE_XET", "1")  # plain HTTPS downloads work behind more firewalls
 
-WRITER = "Qwen/Qwen2.5-1.5B-Instruct"
+WRITER = "Qwen/Qwen3.5-2B"  # Apache 2.0; LFM3-1.7B wrote odder sentences in the same trial
 MEANING = "sentence-transformers/all-MiniLM-L6-v2"
 MIN_SIMILARITY = 0.75
 MIN_SUPPORT = 0.80  # worst sentence, see meaning.py
@@ -74,7 +74,7 @@ class Paraphraser:
         return (-(got * mask).sum(1) / mask.sum(1)).tolist()
 
     @torch.inference_mode()
-    def candidates(self, text, n=6, seed=0):
+    def candidates(self, text, n=8, seed=0):
         """Up to n rewrites that pass every check, as (text, similarity)."""
         torch.manual_seed(seed)
         chat = self.tok.apply_chat_template([{"role": "user", "content": PROMPT + text}],
