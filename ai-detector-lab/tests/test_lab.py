@@ -1,0 +1,88 @@
+"""Fast tests that need no model downloads."""
+import io
+import pickle
+
+import numpy as np
+import pytest
+
+from lab.data import _strip_shared_opening, clean
+from lab.detector import tamper_signs
+from lab.humanizer import _fix_article, apply_swaps, changed_share, inflect, phrase_edits, rhythm_edits
+from lab.models import _TensorOnlyUnpickler
+from lab.signals import curvature, sentence_spans
+
+
+def test_shared_opening_is_removed():
+    assert _strip_shared_opening("a b c human end", "a b c machine end") == ("human end", "machine end")
+
+
+def test_sentences_cover_text_and_respect_abbreviations():
+    text = "Dr. Smith went home early. He was tired of waiting. Then it rained a lot."
+    assert [text[a:b] for a, b in sentence_spans(text)] == [
+        "Dr. Smith went home early.", "He was tired of waiting.", "Then it rained a lot."]
+
+
+def test_curvature_sign():
+    base = dict(exp_nll=np.full(10, 3.0), var=np.ones(10))
+    assert curvature(dict(nll=np.full(10, 2.0), **base)) > 0 > curvature(dict(nll=np.full(10, 4.0), **base))
+
+
+def test_tampering():
+    assert tamper_signs("plain text") == dict(hidden_characters=0, lookalike_words=0)
+    assert tamper_signs("pl\u200bain t\u0435xt") == dict(hidden_characters=1, lookalike_words=1)
+    assert tamper_signs("\u041f\u0440\u0438\u0432\u0435\u0442 friend")["lookalike_words"] == 0
+
+
+@pytest.mark.parametrize("word,tag,want", [
+    ("carry", "VBD", "carried"), ("make", "VBG", "making"), ("stop", "VBD", "stopped"),
+    ("give", "VBN", "given"), ("box", "NNS", "boxes"), ("help", "VBZ", "helps"), ("see", "VBG", "seeing")])
+def test_inflect(word, tag, want):
+    assert inflect(word, tag) == want
+
+
+def test_phrase_edits():
+    assert next(phrase_edits("Moreover, it works."))[0] == "Also, it works."
+    assert next(phrase_edits("It is important to note that cats sleep."))[0] == "Cats sleep."
+    assert next(phrase_edits("However, it works."))[0] == "But it works."
+    assert not any("what it's" in t for t, _ in phrase_edits("That's what it is."))
+
+
+def test_rhythm_join_and_split():
+    assert "The cat sat down, and it slept there." in [t for t, _ in rhythm_edits("The cat sat down. It slept there.")]
+    split = [t for t, _ in rhythm_edits("The old cat sat on the mat, but the dog ran all the way home.")]
+    assert split == ["The old cat sat on the mat. But the dog ran all the way home."]
+
+
+def test_swaps_and_articles():
+    assert apply_swaps("a big red dog", [(2, 5, "big", "large"), (6, 9, "red", "crimson")]) == "a large crimson dog"
+    assert _fix_article("a old car and an new one") == "an old car and a new one"
+    assert changed_share("a b c d", "a b x d") == 0.25
+
+
+def test_unpickler_blocks_code():
+    class Evil:
+        def __reduce__(self):
+            return print, ("ran",)
+    with pytest.raises(pickle.UnpicklingError):
+        _TensorOnlyUnpickler(io.BytesIO(pickle.dumps(Evil()))).load()
+
+
+def test_clean():
+    assert clean("He said , \u201chi\u201d  there .") == 'He said, "hi" there.'
+
+
+def test_every_head_pushes_the_score_up():
+    from lab.detector import Combiner
+
+    rng = np.random.default_rng(0)
+    labels = np.repeat([0, 1], 100)
+    first = np.clip(labels * 0.4 + rng.uniform(0, 0.6, 200), 0.01, 0.99)
+    heads = np.column_stack([first, np.clip(first + rng.normal(0, 0.1, 200), 0.01, 0.99)])
+    c = Combiner().fit(heads, labels)
+    low, high = c.score(np.array([[0.5, 0.2]])), c.score(np.array([[0.5, 0.8]]))
+    assert high > low
+
+
+def test_contractions_only_at_clause_start():
+    assert not list(phrase_edits("The mystery shrouding it is further deepened."))
+    assert next(phrase_edits("He left because it is late."))[0] == "He left because it's late."
