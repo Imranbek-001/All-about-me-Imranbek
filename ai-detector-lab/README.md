@@ -40,7 +40,20 @@ On texts that a [September 2026 benchmark](https://huggingface.co/datasets/wasit
 
 ## The humanizer
 
-By default, a small open language model (Qwen3.5-2B) rewrites the text two or three sentences at a time. Rewrites that change numbers, drop names, or add, lose or garble a sentence are thrown out. **This step has not been fully tested yet**, and the checks can miss factual mistakes.
+By default, a small open language model (Qwen3.5-2B) rewrites the text two or three sentences at a time. Rewrites that change numbers, drop names, or add, lose or garble a sentence are thrown out, though the checks still miss mistakes.
+
+Share of 60 AI texts flagged before and after a full rewrite. The texts come from 48 generators and were picked because the mini detector caught them, so its "before" is 100% by design (ranges in `results/humanize.json`):
+
+| Detector | Before | After |
+|---|---|---|
+| Mini detector (the one it searches against) | 100% | 83.3% |
+| Unseen: [TMR](https://huggingface.co/Oxidane/tmr-ai-text-detector), an open classifier | 31.7% | 16.7% |
+| Unseen: Fast-DetectGPT score on GPT-2 Medium | 11.7% | 1.7% |
+
+**It does not beat the detector, and it damages the text.** The typical score only moved from 0.95 to 0.92.
+
+- The two unseen detectors missed most of these texts before any rewriting, so their drops rest on 19 and 7 texts. They are not stand-ins for GPTZero or ZeroGPT, which were not run on these 60.
+- In excerpts from 20 random rewrites, at least 8 had a broken sentence or a changed meaning, such as "mainstream theaters" becoming "thickets". That was one reader's count, not a formal rating.
 
 With `--small-edits` it skips that model and searches for small edits that lower the detector's score: plainer phrases, contractions, joined or split sentences, and synonyms checked by a language model. It leaves names, numbers and quotes alone.
 
