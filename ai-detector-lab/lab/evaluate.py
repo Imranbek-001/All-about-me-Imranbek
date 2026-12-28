@@ -52,7 +52,7 @@ def detect(args):
         heads = head_table(det, [r["text"] for r in test])
         score = det.combiner.score(heads)
         table = {n: (heads[:, i], cuts[i]) for i, n in enumerate(HEADS)} | {"combined": (score, det.threshold)}
-        out[str(era)] = {n: dict(auroc=round(float(roc_auc_score(y, s)), 3), ai_caught=rate(s[y == 1] >= t),
+        out[str(era)] = {} if len(set(y)) < 2 else {n: dict(auroc=round(float(roc_auc_score(y, s)), 3), ai_caught=rate(s[y == 1] >= t),
                                  humans_flagged=rate(s[y == 0] >= t)) for n, (s, t) in table.items()}
         for key in ("domain", "generator"):
             for v in sorted({r[key] for r in test}):
