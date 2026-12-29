@@ -6,6 +6,7 @@
   python -m lab.evaluate coach                      does the coach pick the right sentences?
   python -m lab.evaluate mix                        AI essays with some human sentences mixed in
   python -m lab.evaluate casual                     short texts, plain, messy and tidied
+  python -m lab.evaluate spots                      does it point at the AI sentences in mixed essays?
 
 The humanizer searches against the mini detector, so beating that one proves
 little. `judge` also asks detectors it never saw: TMR, a public RoBERTa detector
@@ -217,9 +218,32 @@ def mix(args):
     print(json.dumps(out, indent=1))
 
 
+def spots(args):
+    """Can it point at the AI sentences in essays where human and AI parts take turns?"""
+    from .spots import strengths
+
+    det, rng, inside = Detector(), np.random.default_rng(0), []
+    rows = [r for r in load() if r["split"] == "test" and r["domain"] in {"college essay", "supplemental"}]
+    ai, human = ([sentences(r["text"]) for r in rows if r["label"] == y] for y in (1, 0))
+    for _ in range(3):
+        for a in ai:
+            a, h = a[:14], human[rng.integers(len(human))]
+            start = rng.integers(max(1, len(h) - len(a)))
+            h = (h[start:] + h)[:len(a)]
+            y, i, turn = np.ones(len(a), int), 0, int(rng.integers(2))
+            while i < len(a):  # parts of two or three sentences
+                n = int(rng.integers(2, 4))
+                y[i:i + n], turn, i = turn, 1 - turn, i + n
+            if 0 < y.sum() < len(y) and len(h) == len(a):
+                inside.append(roc_auc_score(y, strengths(det, [s if k else t for s, t, k in zip(a, h, y)])))
+    out = dict(essays=len(inside), auroc_inside_an_essay=round(float(np.mean(inside)), 3))
+    (TRAINED / "spots.json").write_text(json.dumps(out, indent=1))
+    print(json.dumps(out, indent=1))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("step", choices=["detect", "rewrite", "judge", "coach", "mix", "casual"])
+    ap.add_argument("step", choices=["detect", "rewrite", "judge", "coach", "mix", "casual", "spots"])
     ap.add_argument("--shard", default="0/1")
     ap.add_argument("--count", type=int, default=500)
     ap.add_argument("--tmr", default="Oxidane/tmr-ai-text-detector", help="model id or local folder")
@@ -227,7 +251,8 @@ def main():
     args = ap.parse_args()
     if args.threads:
         torch.set_num_threads(args.threads)
-    dict(detect=detect, rewrite=rewrite, judge=judge, coach=coach, mix=mix, casual=casual)[args.step](args)
+    dict(detect=detect, rewrite=rewrite, judge=judge, coach=coach, mix=mix, casual=casual,
+         spots=spots)[args.step](args)
 
 
 if __name__ == "__main__":

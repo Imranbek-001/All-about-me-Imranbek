@@ -1,6 +1,6 @@
 # AI detector lab
 
-A learning project: a mini AI-text detector modelled on GPTZero, Originality.ai and ZeroGPT, a writing coach that finds generic sentences, and a humanizer that tries to beat the detector.
+A learning project: a mini AI-text detector modelled on GPTZero, Originality.ai and ZeroGPT, with tips on which sentences sound like AI and how to fix them. A writing coach finds generic sentences. An automatic humanizer was tried too, and mostly failed.
 
 The three companies' code and models are private. Each part here imitates what the company has said publicly. **It is not their software, and its scores do not predict theirs.**
 
@@ -20,25 +20,27 @@ Trained on 2023 and 2026 AI text, essays, research papers and college applicatio
 
 | Test texts | AI caught | Humans wrongly flagged |
 |---|---|---|
-| Reddit stories and explanations, seven 2026 models | 98.8% of 579 | 1.0% of 579 |
-| Essays, papers and reference writing | 88.3% of 180 | 2.9% of 241 |
-| Older set (GPT-3 to GPT-4) | 74.9% of 223 | **17.2%** of 99 |
+| Reddit stories and explanations, seven 2026 models | 98.6% of 579 | 0.7% of 579 |
+| Essays, papers and reference writing | 91.7% of 180 | 2.5% of 241 |
+| Older set (GPT-3 to GPT-4) | 77.1% of 223 | **16.2%** of 99 |
 | Real college application essays | - | 2 of 35 |
 
 On texts that a [September 2026 benchmark](https://huggingface.co/datasets/wasitaigeneratedcom/ai-detector-benchmark-2026-09) also ran through the real detectors:
 
 | Share called AI | Texts | This | GPTZero | ZeroGPT |
 |---|---|---|---|---|
-| Plain AI | 196 | 76.5% | 60.2% | 23.5% |
-| Paraphrased AI | 46 | 78.3% | 23.9% | 6.5% |
-| "Humanized" AI | 286 | 21.3% | 24.1% | 1.7% |
-| Human (should be 0) | 76 | 5.3% | 0% | 0% |
+| Plain AI | 196 | 80.1% | 60.2% | 23.5% |
+| Paraphrased AI | 46 | 76.1% | 23.9% | 6.5% |
+| "Humanized" AI | 286 | 27.3% | 24.1% | 1.7% |
+| Human (should be 0) | 76 | 6.6% | 0% | 0% |
 
 - **This is not a fair win.** This detector trained on other texts from the same benchmark, and it accuses more humans.
 - An earlier round flagged 34 of 70 real college essays, because every college essay it had trained on was AI. Half of the real ones now go to training and the threshold, and the other half are the 35 above.
 - The AI supplementals in `data/` come from only two models, so results on them say little about others.
 
-## The humanizer
+## The humanizer (stopped)
+
+Rewriting AI text automatically did not work well enough to continue. The results stay here for the record.
 
 By default, a small open language model (Qwen3.5-2B) rewrites the text two or three sentences at a time. Rewrites that change numbers, drop names, or add, lose or garble a sentence are thrown out, though the checks still miss mistakes.
 
@@ -67,6 +69,22 @@ Share of 40 AI texts flagged before and after **small edits only** (measured wit
 
 **Small edits mostly fail.** A looser version lowered scores more, but changed facts ("millions of years" became "billions"), so those swaps are blocked. Read every rewrite before using it.
 
+### Messy and tidy typing
+
+The detector used to take messy typing for human and tidy short texts for AI. A last training round shows it both versions of the same texts. It helped, but did not solve it (45 to 200 words, ranges in `results/casual.json`):
+
+| Short held-out texts | Before | After |
+|---|---|---|
+| AI text typed messily, caught (35) | 62.9% | 74.3% |
+| Human text lightly tidied by a language model, wrongly flagged (66) | 13.6% | 9.1% |
+| Untouched human text, wrongly flagged (70) | 0% | 0% |
+
+These changes are only four and three texts. Short personal stories that were tidied can still be flagged.
+
+## Which sentences sound like AI?
+
+When `detect` flags a text, it lists the sentences that look most like AI, a likely reason, and a fix: formal words, announced lessons, balanced pairs, lists of three, trailing "-ing" phrases, or no real detail. In 96 mixed essays, where human and AI parts take turns, its ranking scored 0.79 inside an essay (0.5 is guessing, 1.0 is perfect). The reasons come from a hand-written list, not from the model. They are pointers, not proof.
+
 ## The coach
 
 Instead of rewriting, `coach` points at generic sentences. It suggests cutting the ones with nothing personal in them, and asks a question about the rest ("Pick one real person here. What did they do or say?"). It never makes up a detail. With `--edit` you go through the notes one by one and type your own sentences.
@@ -82,16 +100,16 @@ Instead of rewriting, `coach` points at generic sentences. It suggests cutting t
 
 Argument essays are general by nature, so compare college essays with college essays.
 
-**Its cuts do not lower the AI score.** On 25 AI essays the average mini detector score went from 0.958 to 0.957, the same as cutting random sentences. TMR did not drop either. Cuts are for better writing only.
+**Its cuts do not lower the AI score.** On 25 AI essays the average mini detector score went from 0.958 to 0.957, the same as cutting random sentences (measured before the last training round). TMR did not drop either. Cuts are for better writing only.
 
 **Human writing does lower it, but it takes a lot.** Swapping random sentences in 32 AI essays for sentences from real essays (`results/mix.json`):
 
 | Human sentences | Flagged by the mini detector |
 |---|---|
-| 0% | 97% |
-| 30% | 72% |
+| 0% | 100% |
+| 30% | 78% |
 | 50% | 69% |
-| 70% | 47% |
+| 70% | 50% |
 
 Those mixes make no sense to a reader; they only show how the score reacts. Whether answering the coach's questions helps with GPTZero or ZeroGPT has not been tested.
 

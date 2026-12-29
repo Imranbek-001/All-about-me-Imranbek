@@ -59,12 +59,17 @@ def tips(sentence):
     return out or [("the overall style, no single habit stands out", SAY_IT)]
 
 
+def strengths(detector, s):
+    """How AI-like each sentence looks, alone and with its neighbours, added up."""
+    around = [" ".join(s[max(0, i - 1):i + 2]) for i in range(len(s))]
+    seen = logit(classifier_probs(s + around, detector.clf_tok, detector.clf))
+    return seen[:len(s)] + seen[len(s):]
+
+
 def find_spots(detector, text, count=None):
     """The most AI-sounding sentences, strongest first: about a third of them, 2 to 6."""
     load_nltk()
     s = sentences(clean(text))
-    around = [" ".join(s[max(0, i - 1):i + 2]) for i in range(len(s))]
-    seen = logit(classifier_probs(s + around, detector.clf_tok, detector.clf))
-    strength = seen[:len(s)] + seen[len(s):]
+    strength = strengths(detector, s)
     count = count or min(max(2, round(len(s) / 3)), 6)
     return [Spot(int(i), s[i], float(strength[i]), tips(s[i])) for i in np.argsort(-strength)[:count] if strength[i] > 0]

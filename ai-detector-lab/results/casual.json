@@ -1,0 +1,78 @@
+{
+ "before": {
+  "AI messy": {
+   "pct": 62.9,
+   "low": 46.3,
+   "high": 76.8,
+   "n": 35
+  },
+  "AI plain": {
+   "pct": 97.1,
+   "low": 85.5,
+   "high": 99.5,
+   "n": 35
+  },
+  "AI tidied": {
+   "pct": 97.1,
+   "low": 85.5,
+   "high": 99.5,
+   "n": 35
+  },
+  "human messy": {
+   "pct": 0.0,
+   "low": 0.0,
+   "high": 5.2,
+   "n": 70
+  },
+  "human plain": {
+   "pct": 0.0,
+   "low": 0.0,
+   "high": 5.2,
+   "n": 70
+  },
+  "human tidied": {
+   "pct": 13.6,
+   "low": 7.3,
+   "high": 23.9,
+   "n": 66
+  }
+ },
+ "after": {
+  "AI messy": {
+   "pct": 74.3,
+   "low": 57.9,
+   "high": 85.8,
+   "n": 35
+  },
+  "AI plain": {
+   "pct": 94.3,
+   "low": 81.4,
+   "high": 98.4,
+   "n": 35
+  },
+  "AI tidied": {
+   "pct": 97.1,
+   "low": 85.5,
+   "high": 99.5,
+   "n": 35
+  },
+  "human messy": {
+   "pct": 0.0,
+   "low": 0.0,
+   "high": 5.2,
+   "n": 70
+  },
+  "human plain": {
+   "pct": 0.0,
+   "low": 0.0,
+   "high": 5.2,
+   "n": 70
+  },
+  "human tidied": {
+   "pct": 9.1,
+   "low": 4.2,
+   "high": 18.4,
+   "n": 66
+  }
+ }
+}
