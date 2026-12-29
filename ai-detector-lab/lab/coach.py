@@ -21,7 +21,7 @@ from .paraphraser import load_writer
 
 DETAIL_WEIGHT = 0.5
 GENERIC = 0.54
-MIN_WORDS = 7        # shorter ones are usually rhythm ("It was never a big deal."), not filler
+MIN_WORDS = 7        # shorter ones are usually rhythm ("So I waited."), not filler
 MAX_CUT = 0.25       # share of the words
 MAX_QUESTIONS = 6
 RATE = ("Here is one sentence from an essay:\n\n{}\n\nDoes it contain a concrete detail that only this writer would "

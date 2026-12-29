@@ -149,7 +149,7 @@ def test_coach_plan(plan):
     assert plan([[mine] + long], [[2] + [-1] * 6]) == {(0, 0): "ask"}  # about the writer
     assert plan([[truth, "This is why we trained."] + long], [[2, -1] + [-1] * 6]) == {(0, 0): "ask"}  # next one needs it
     assert plan([[truth], long], [[2], [-1] * 6]) == {(0, 0): "ask"}  # only sentence in its paragraph
-    assert plan([["Some teammates needed to see a move slowed down."] + long],
+    assert plan([["Several people wanted to go home before the end."] + long],
                 [[2] + [-1] * 6]) == {(0, 0): "ask"}  # something that happened
     assert plan([["It was fine."] + long], [[2] + [-1] * 6]) == {}  # too short to judge
 
@@ -167,7 +167,7 @@ def test_coach_apply_and_questions():
     text = [["One.", "Two."], ["Three."]]
     assert apply(text, {}) == "One. Two.\n\nThree."
     assert apply(text, {(0, 1): "New.", (1, 0): ""}) == "One. New."
-    first = question_for("It worked for some and completely lost others.")
+    first = question_for("Some people liked the plan and others hated it.")
     assert "real person" in first
-    assert question_for("It worked for some and completely lost others.", [first]) != first
+    assert question_for("Some people liked the plan and others hated it.", [first]) != first
     assert all("?" in q for _, asks in QUESTIONS for q in asks)
