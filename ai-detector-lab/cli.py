@@ -46,7 +46,7 @@ def show_advice(det, text, edit):
     changes = {}
     for n, note in enumerate(notes, 1):
         print(f"\n{n}. {note.sentence}")
-        print("   CUT? It is a general truth, and the text still works without it." if note.action == "cut"
+        print("   CUT? Nothing in it is specific to you, and the text should work without it." if note.action == "cut"
               else f"   ASK YOURSELF: {note.question}")
         if edit:
             new = input("   Type a new sentence, c to cut, or Enter to keep: ").strip()

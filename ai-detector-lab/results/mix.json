@@ -1,0 +1,52 @@
+{
+ "0% human": {
+  "flagged": {
+   "pct": 96.9,
+   "low": 84.3,
+   "high": 99.4,
+   "n": 32
+  },
+  "mini_mean": 0.94,
+  "tmr_mean": 0.9
+ },
+ "15% human": {
+  "flagged": {
+   "pct": 87.5,
+   "low": 71.9,
+   "high": 95.0,
+   "n": 32
+  },
+  "mini_mean": 0.88,
+  "tmr_mean": 0.87
+ },
+ "30% human": {
+  "flagged": {
+   "pct": 71.9,
+   "low": 54.6,
+   "high": 84.4,
+   "n": 32
+  },
+  "mini_mean": 0.81,
+  "tmr_mean": 0.73
+ },
+ "50% human": {
+  "flagged": {
+   "pct": 68.8,
+   "low": 51.4,
+   "high": 82.0,
+   "n": 32
+  },
+  "mini_mean": 0.7,
+  "tmr_mean": 0.64
+ },
+ "70% human": {
+  "flagged": {
+   "pct": 46.9,
+   "low": 30.9,
+   "high": 63.6,
+   "n": 32
+  },
+  "mini_mean": 0.51,
+  "tmr_mean": 0.45
+ }
+}

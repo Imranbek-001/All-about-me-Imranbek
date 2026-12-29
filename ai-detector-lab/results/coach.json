@@ -1,0 +1,58 @@
+{
+ "generic_found": {
+  "pct": 87.5,
+  "low": 64.0,
+  "high": 96.5,
+  "n": 16
+ },
+ "specific_flagged": {
+  "pct": 8.3,
+  "low": 2.3,
+  "high": 25.8,
+  "n": 24
+ },
+ "share_of_sentences": {
+  "college essay / gpt-3.5": {
+   "essays": 14,
+   "noted": 0.645,
+   "cut": 0.028
+  },
+  "college essay / human": {
+   "essays": 35,
+   "noted": 0.214,
+   "cut": 0.023
+  },
+  "essay / claude-sonnet-5-5": {
+   "essays": 8,
+   "noted": 0.663,
+   "cut": 0.237
+  },
+  "essay / gemini-3.5-flash-lite": {
+   "essays": 11,
+   "noted": 0.642,
+   "cut": 0.219
+  },
+  "supplemental / claude": {
+   "essays": 1,
+   "noted": 0.5,
+   "cut": 0.0
+  },
+  "supplemental / LFM3-1.7B": {
+   "essays": 17,
+   "noted": 0.263,
+   "cut": 0.033
+  }
+ },
+ "mini_detector": {
+  "essays": 25,
+  "before": 0.958,
+  "after_cuts": 0.957,
+  "after_random_cuts": 0.957
+ },
+ "unseen_tmr": {
+  "essays": 25,
+  "before": 0.84,
+  "after_cuts": 0.853,
+  "after_random_cuts": 0.817
+ }
+}

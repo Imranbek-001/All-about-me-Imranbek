@@ -1,6 +1,6 @@
 # AI detector lab
 
-A learning project: a mini AI-text detector modelled on GPTZero, Originality.ai and ZeroGPT, plus a humanizer that tries to beat it.
+A learning project: a mini AI-text detector modelled on GPTZero, Originality.ai and ZeroGPT, a writing coach that finds generic sentences, and a humanizer that tries to beat the detector.
 
 The three companies' code and models are private. Each part here imitates what the company has said publicly. **It is not their software, and its scores do not predict theirs.**
 
@@ -67,17 +67,49 @@ Share of 40 AI texts flagged before and after **small edits only** (measured wit
 
 **Small edits mostly fail.** A looser version lowered scores more, but changed facts ("millions of years" became "billions"), so those swaps are blocked. Read every rewrite before using it.
 
+## The coach
+
+Instead of rewriting, `coach` points at generic sentences. It suggests cutting the ones with nothing personal in them, and asks a question about the rest ("Pick one real person here. What did they do or say?"). It never makes up a detail. With `--edit` you go through the notes one by one and type your own sentences.
+
+**It finds generic sentences well enough to be useful.** On 40 sentences labelled before testing and not used for tuning, it found 14 of 16 generic ones and wrongly noted 2 of 24 specific ones. The labels are one reader's (Claude's).
+
+| Held-out essays | Sentences it notes |
+|---|---|
+| Real college essays (35) | 21% |
+| GPT-3.5 college essays (14) | 64% |
+| Claude and Gemini argument essays (19) | about 65% |
+| LFM3-1.7B supplementals (17) | 26% |
+
+Argument essays are general by nature, so compare college essays with college essays.
+
+**Its cuts do not lower the AI score.** On 25 AI essays the average mini detector score went from 0.958 to 0.957, the same as cutting random sentences. TMR did not drop either. Cuts are for better writing only.
+
+**Human writing does lower it, but it takes a lot.** Swapping random sentences in 32 AI essays for sentences from real essays (`results/mix.json`):
+
+| Human sentences | Flagged by the mini detector |
+|---|---|
+| 0% | 97% |
+| 30% | 72% |
+| 50% | 69% |
+| 70% | 47% |
+
+Those mixes make no sense to a reader; they only show how the score reacts. Whether answering the coach's questions helps with GPTZero or ZeroGPT has not been tested.
+
 ## Use it
 
 ```
 pip install -r requirements.txt
 python -m lab.train                       # downloads models and data, then trains; about an hour or more on 4 CPU cores
 python cli.py detect essay.txt
+python cli.py coach essay.txt                    # downloads about 5 GB the first time
+python cli.py coach --edit essay.txt             # go through the notes and type your changes
 python cli.py humanize essay.txt                 # downloads about 5 GB the first time
 python cli.py humanize --small-edits essay.txt   # faster, much weaker
 python -m lab.evaluate detect             # detector accuracy
 python -m lab.evaluate rewrite            # rewrite held-out AI texts (hours; safe to stop and resume)
 python -m lab.evaluate judge              # which detectors still catch the rewrites
+python -m lab.evaluate coach              # does the coach pick the right sentences?
+python -m lab.evaluate mix                # AI essays with some human sentences mixed in
 python -m pytest
 ```
 

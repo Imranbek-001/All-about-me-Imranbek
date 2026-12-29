@@ -4,6 +4,7 @@
   python -m lab.evaluate rewrite --shard 0/2        rewrite AI texts (slow, resumable)
   python -m lab.evaluate judge                      who still catches the rewrites?
   python -m lab.evaluate coach                      does the coach pick the right sentences?
+  python -m lab.evaluate mix                        AI essays with some human sentences mixed in
 
 The humanizer searches against the mini detector, so beating that one proves
 little. `judge` also asks detectors it never saw: TMR, a public RoBERTa detector
@@ -156,7 +157,7 @@ def coach(args):
 
     rng, groups, cuts = np.random.default_rng(0), defaultdict(list), []
     for r in rows:
-        paragraphs, notes = c.review(r["text"])
+        paragraphs, notes = c.review(r["text"], max_questions=None)
         size = sum(map(len, paragraphs))
         cut = [n for n in notes if n.action == "cut"]
         groups[r["domain"], r["generator"]].append((len(notes) / size, len(cut) / size))
@@ -177,9 +178,34 @@ def coach(args):
     print(json.dumps(out, indent=1))
 
 
+def mix(args):
+    """How much of an AI essay must be human sentences before detectors let it go?
+
+    The human sentences come from unrelated real essays, so the mixes make no sense
+    to a reader. This only measures the scores.
+    """
+    det, tmr, rng = Detector(), load_classifier(args.tmr), np.random.default_rng(0)
+    rows = [r for r in load() if r["split"] == "test" and r["domain"] in {"college essay", "supplemental"}]
+    ai, human = ([sentences(r["text"]) for r in rows if r["label"] == y] for y in (1, 0))
+    out = {}
+    for share in (0, 0.15, 0.3, 0.5, 0.7):
+        texts = []
+        for a in ai:
+            h, k = human[rng.integers(len(human))], round(share * len(a))
+            spots = set(rng.choice(len(a), k, replace=False).tolist())
+            start = rng.integers(max(1, len(h) - k))
+            new = iter(h[start:start + k])
+            texts.append(" ".join(next(new, s) if i in spots else s for i, s in enumerate(a)))
+        score = det.score(texts)
+        out[f"{share:.0%} human"] = dict(flagged=rate(score >= det.threshold), mini_mean=round(float(score.mean()), 2),
+                                         tmr_mean=round(float(classifier_probs(texts, *tmr).mean()), 2))
+    (TRAINED / "mix.json").write_text(json.dumps(out, indent=1))
+    print(json.dumps(out, indent=1))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("step", choices=["detect", "rewrite", "judge", "coach"])
+    ap.add_argument("step", choices=["detect", "rewrite", "judge", "coach", "mix"])
     ap.add_argument("--shard", default="0/1")
     ap.add_argument("--count", type=int, default=500)
     ap.add_argument("--tmr", default="Oxidane/tmr-ai-text-detector", help="model id or local folder")
@@ -187,7 +213,7 @@ def main():
     args = ap.parse_args()
     if args.threads:
         torch.set_num_threads(args.threads)
-    dict(detect=detect, rewrite=rewrite, judge=judge, coach=coach)[args.step](args)
+    dict(detect=detect, rewrite=rewrite, judge=judge, coach=coach, mix=mix)[args.step](args)
 
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 """Helps a writer replace generic sentences instead of rewriting them.
 
   1. Rate every sentence: does it hold a detail only this writer would know?
-  2. General truths with nobody in them: suggest a cut, if the next sentence survives it.
+  2. No "I" and nothing happens in it: suggest a cut, if the next sentence survives it.
   3. Generic sentences about the writer: ask for the real detail. The tool never makes one up.
 
 The rating adds a small language model's yes/no answer to a count of names,
@@ -146,13 +146,13 @@ class Coach:
             out += (logits[:, self.no].logsumexp(-1) - logits[:, self.yes].logsumexp(-1)).tolist()
         return np.array(out) - DETAIL_WEIGHT * np.array([detail_count(t) for t in texts])
 
-    def review(self, text):
+    def review(self, text, max_questions=MAX_QUESTIONS):
         """The text as paragraphs of sentences, and notes on the generic ones in reading order."""
         paragraphs = [p for p in (sentences(clean(p)) for p in re.split(r"\n\s*\n", text)) if p]
         flat = iter(self.ratings([s for p in paragraphs for s in p]))
         ratings = [[float(next(flat)) for _ in p] for p in paragraphs]
         notes = [Note(i, j, paragraphs[i][j], ratings[i][j], a) for (i, j), a in plan(paragraphs, ratings).items()]
-        ask = [n for n in notes if n.action == "ask"][:MAX_QUESTIONS]
+        ask = [n for n in notes if n.action == "ask"][:max_questions]
         notes = sorted([n for n in notes if n.action == "cut"] + ask, key=lambda n: (n.paragraph, n.position))
         used = []
         for n in ask:
