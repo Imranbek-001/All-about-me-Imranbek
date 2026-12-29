@@ -193,7 +193,7 @@ def test_spot_tips(monkeypatch):
     why = lambda s: [w for w, _ in spots.tips(s)]
     assert why("I used my savings to purchase a case.") == ["formal wording"]
     assert "it announces a lesson" in why("I learned that failing is fine.")
-    assert "it is a perfectly balanced pair" in why("Each test helped me grow, and each mistake taught me something new.")
-    assert "it ends on a trailing '-ing' phrase" in why("We found a cheaper seller, securing the same iPad for less.")
+    assert "it is a perfectly balanced pair" in why("Every match made us faster, and every loss made us tougher.")
+    assert "it ends on a trailing '-ing' phrase" in why("The team left early, avoiding the worst of the traffic.")
     assert spots.tips("My dog ate it at the bus stop.") == [
         ("the overall style, no single habit stands out", spots.SAY_IT)]
