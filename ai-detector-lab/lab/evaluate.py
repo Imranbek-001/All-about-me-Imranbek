@@ -5,6 +5,7 @@
   python -m lab.evaluate judge                      who still catches the rewrites?
   python -m lab.evaluate coach                      does the coach pick the right sentences?
   python -m lab.evaluate mix                        AI essays with some human sentences mixed in
+  python -m lab.evaluate casual                     short texts, plain, messy and tidied
 
 The humanizer searches against the mini detector, so beating that one proves
 little. `judge` also asks detectors it never saw: TMR, a public RoBERTa detector
@@ -178,6 +179,19 @@ def coach(args):
     print(json.dumps(out, indent=1))
 
 
+def casual(args):
+    """Short held-out texts as they are, typed messily (with fillers never trained on), and lightly tidied."""
+    from .casual import casual_rows
+
+    det, groups = Detector(), defaultdict(list)
+    rows = casual_rows(load(), "test")
+    for r, s in zip(rows, det.score([r["text"] for r in rows])):
+        groups["AI" if r["label"] else "human", r["version"]].append(s >= det.threshold)
+    out = {" ".join(k): rate(v) for k, v in sorted(groups.items())}
+    (TRAINED / "casual.json").write_text(json.dumps(out, indent=1))
+    print(json.dumps(out, indent=1))
+
+
 def mix(args):
     """How much of an AI essay must be human sentences before detectors let it go?
 
@@ -205,7 +219,7 @@ def mix(args):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("step", choices=["detect", "rewrite", "judge", "coach", "mix"])
+    ap.add_argument("step", choices=["detect", "rewrite", "judge", "coach", "mix", "casual"])
     ap.add_argument("--shard", default="0/1")
     ap.add_argument("--count", type=int, default=500)
     ap.add_argument("--tmr", default="Oxidane/tmr-ai-text-detector", help="model id or local folder")
@@ -213,7 +227,7 @@ def main():
     args = ap.parse_args()
     if args.threads:
         torch.set_num_threads(args.threads)
-    dict(detect=detect, rewrite=rewrite, judge=judge, coach=coach, mix=mix)[args.step](args)
+    dict(detect=detect, rewrite=rewrite, judge=judge, coach=coach, mix=mix, casual=casual)[args.step](args)
 
 
 if __name__ == "__main__":

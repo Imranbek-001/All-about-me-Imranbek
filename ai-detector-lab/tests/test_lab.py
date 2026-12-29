@@ -171,3 +171,16 @@ def test_coach_apply_and_questions():
     assert "real person" in first
     assert question_for("Some people liked the plan and others hated it.", [first]) != first
     assert all("?" in q for _, asks in QUESTIONS for q in asks)
+
+
+def test_messy_keeps_the_words_and_light_spots_rewrites():
+    import random
+
+    from lab.casual import light, messy
+
+    text = "I didn't sleep. It was too hot in the bus. We got home at six."
+    out = messy(text, random.Random(0), ["lol"])
+    plain = lambda t: [w for w in t.lower().replace("'", "").replace(",", "").replace(".", "").split() if w != "lol"]
+    assert plain(out) == plain(text)
+    assert light(text, "I didn't sleep; it was too hot on the bus. We got home at six.")
+    assert not light(text, "Sleep proved impossible in the sweltering vehicle, and dawn had broken by our return.")

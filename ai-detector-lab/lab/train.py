@@ -3,11 +3,13 @@
   python -m lab.train signals      GPT-2 signals for every text (resumable)
   python -m lab.train classifier   fine-tune DeBERTa-v3-small
   python -m lab.train essays       extra round on essays and research papers
-  python -m lab.train supplementals  last round, on college application writing
+  python -m lab.train supplementals  round on college application writing
+  python -m lab.casual             tidy short texts with a small language model (about an hour)
+  python -m lab.train casual       last round, so messy or tidy typing gives nothing away
   python -m lab.train fit          fit the simple heads, combiner, threshold
 
 `signals` and `classifier` don't depend on each other, so they can run at the
-same time. `python -m lab.train` runs everything.
+same time. `python -m lab.train` runs everything, `lab.casual` included.
 
 Heads learn from `train`. The combiner and the threshold are fitted on `calib`,
 which the heads never saw. `test` is only used by evaluate.py.
@@ -24,6 +26,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
+from .casual import casual_rows, main as tidy
 from .data import load
 from .detector import TRAINED, Combiner, classifier_probs, load_classifier, sentence_score
 from .models import CACHE, fast_bf16
@@ -83,6 +86,16 @@ def supplementals(rows):
     fine_tune(new * 2 + papers + older, TRAINED / "classifier", ESSAY_LR, 2)
 
 
+def casual(rows):
+    """The detector took messy typing for human and tidy short texts for AI."""
+    tidy()  # skips texts that are already done
+    train = split(rows, "train")
+    random.Random(SEED + 1).shuffle(train)
+    pick = lambda eras, n: [r for r in train if r["era"] in eras][:n]
+    fine_tune(casual_rows(rows, "train") + pick({"supplemental"}, 200) + pick({"academic"}, 350) + pick({2023, 2026}, 450),
+              TRAINED / "classifier", ESSAY_LR, 2)
+
+
 def fine_tune(train, base, lr, epochs):
     from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
@@ -122,7 +135,7 @@ def linear():
 
 
 def fit(rows):
-    train, calib = simple_head_rows(rows), split(rows, "calib")
+    train, calib = simple_head_rows(rows), split(rows, "calib") + casual_rows(rows, "calib")
     sig, sig_cal = cached([r["text"] for r in train]), cached([r["text"] for r in calib])
     doc = linear().fit([d for d, _ in sig], [r["label"] for r in train])
     pairs = [(s["feats"], r["label"]) for r, (_, table) in zip(train, sig) for s in table]
@@ -141,7 +154,8 @@ def fit(rows):
 
 
 def main():
-    steps = dict(signals=signals, classifier=classifier, essays=essays, supplementals=supplementals, fit=fit)
+    steps = dict(signals=signals, classifier=classifier, essays=essays, supplementals=supplementals,
+                 casual=casual, fit=fit)
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("step", nargs="?", choices=list(steps))
     ap.add_argument("--threads", type=int, help="CPU threads for this step")
