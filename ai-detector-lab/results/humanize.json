@@ -1,0 +1,64 @@
+{
+ "texts": 60,
+ "paraphrased": 58,
+ "mini_detector": {
+  "before": {
+   "pct": 100.0,
+   "low": 94.0,
+   "high": 100.0,
+   "n": 60
+  },
+  "after": {
+   "pct": 83.3,
+   "low": 72.0,
+   "high": 90.7,
+   "n": 60
+  },
+  "slipped_past": {
+   "pct": 16.7,
+   "low": 9.3,
+   "high": 28.0,
+   "n": 60
+  }
+ },
+ "unseen_tmr": {
+  "before": {
+   "pct": 31.7,
+   "low": 21.3,
+   "high": 44.2,
+   "n": 60
+  },
+  "after": {
+   "pct": 16.7,
+   "low": 9.3,
+   "high": 28.0,
+   "n": 60
+  },
+  "slipped_past": {
+   "pct": 47.4,
+   "low": 27.3,
+   "high": 68.3,
+   "n": 19
+  }
+ },
+ "unseen_curvature_gpt2_medium": {
+  "before": {
+   "pct": 11.7,
+   "low": 5.8,
+   "high": 22.2,
+   "n": 60
+  },
+  "after": {
+   "pct": 1.7,
+   "low": 0.3,
+   "high": 8.9,
+   "n": 60
+  },
+  "slipped_past": {
+   "pct": 85.7,
+   "low": 48.7,
+   "high": 97.4,
+   "n": 7
+  }
+ }
+}
