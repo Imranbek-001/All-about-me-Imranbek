@@ -1,8 +1,9 @@
-"""Test the detector and the humanizer on held-out text.
+"""Test the detector, the humanizer and the coach on held-out text.
 
   python -m lab.evaluate detect                     detector accuracy tables
   python -m lab.evaluate rewrite --shard 0/2        rewrite AI texts (slow, resumable)
   python -m lab.evaluate judge                      who still catches the rewrites?
+  python -m lab.evaluate coach                      does the coach pick the right sentences?
 
 The humanizer searches against the mini detector, so beating that one proves
 little. `judge` also asks detectors it never saw: TMR, a public RoBERTa detector
@@ -16,8 +17,9 @@ import numpy as np
 import torch
 from sklearn.metrics import roc_auc_score
 
-from .data import load, load_benchmark
+from .data import OWN_DATA, load, load_benchmark
 from .detector import HEADS, TRAINED, Detector, classifier_probs, load_classifier, logit, sentence_score
+from .meaning import sentences
 from .models import CACHE, load_gpt2
 from .signal_cache import cached
 from .signals import curvature, token_stats
@@ -139,9 +141,45 @@ def judge(args):
     print(json.dumps(out, indent=1))
 
 
+def coach(args):
+    """Does the coach pick on AI writing more than real essays, and do its cuts lower scores more than random cuts?"""
+    from .coach import GENERIC, Coach, apply
+
+    det, tmr, c = Detector(), load_classifier(args.tmr), Coach()
+    labels = json.loads((OWN_DATA / "sentence_labels.json").read_text())
+    rows = [r for r in load() if r["split"] == "test" and r["domain"] in {"essay", "supplemental", "college essay"}]
+    told = [(sentences(rows[i]["text"])[j], y) for i, j, y in labels["labels"]]
+    high = c.ratings([s for s, _ in told]) >= GENERIC
+    y = np.array([y for _, y in told])
+    unseen = np.arange(len(y)) % 2 == 1  # the other half picked the weight and cutoff
+    out = dict(generic_found=rate(high[unseen & (y == 1)]), specific_flagged=rate(high[unseen & (y == 0)]))
+
+    rng, groups, cuts = np.random.default_rng(0), defaultdict(list), []
+    for r in rows:
+        paragraphs, notes = c.review(r["text"])
+        size = sum(map(len, paragraphs))
+        cut = [n for n in notes if n.action == "cut"]
+        groups[r["domain"], r["generator"]].append((len(notes) / size, len(cut) / size))
+        if r["label"] == 1 and cut:
+            spots = [(i, j) for i, p in enumerate(paragraphs) for j in range(len(p))]
+            drop = lambda chosen: apply(paragraphs, {k: "" for k in chosen})
+            draws = [drop([spots[k] for k in rng.choice(size, len(cut), replace=False)]) for _ in range(5)]
+            cuts.append([apply(paragraphs, {}), drop([(n.paragraph, n.position) for n in cut])] + draws)
+    out["share_of_sentences"] = {" / ".join(k): dict(essays=len(v), noted=round(float(np.mean([a for a, _ in v])), 3),
+                                                     cut=round(float(np.mean([b for _, b in v])), 3))
+                                 for k, v in groups.items()}
+    flat = [t for versions in cuts for t in versions]
+    for name, score in [("mini_detector", det.score(flat)), ("unseen_tmr", classifier_probs(flat, *tmr))]:
+        s = score.reshape(len(cuts), -1)
+        out[name] = dict(essays=len(cuts), before=round(float(s[:, 0].mean()), 3),
+                         after_cuts=round(float(s[:, 1].mean()), 3), after_random_cuts=round(float(s[:, 2:].mean()), 3))
+    (TRAINED / "coach.json").write_text(json.dumps(out, indent=1))
+    print(json.dumps(out, indent=1))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("step", choices=["detect", "rewrite", "judge"])
+    ap.add_argument("step", choices=["detect", "rewrite", "judge", "coach"])
     ap.add_argument("--shard", default="0/1")
     ap.add_argument("--count", type=int, default=500)
     ap.add_argument("--tmr", default="Oxidane/tmr-ai-text-detector", help="model id or local folder")
@@ -149,7 +187,7 @@ def main():
     args = ap.parse_args()
     if args.threads:
         torch.set_num_threads(args.threads)
-    dict(detect=detect, rewrite=rewrite, judge=judge)[args.step](args)
+    dict(detect=detect, rewrite=rewrite, judge=judge, coach=coach)[args.step](args)
 
 
 if __name__ == "__main__":

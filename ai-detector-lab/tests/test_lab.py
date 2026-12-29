@@ -130,3 +130,44 @@ def test_split_units_keeps_everything():
     text = "One is here. Two is here. Three is here. Four is here. Five is here."
     units = split_units(text)
     assert " ".join(units) == text and len(units) == 2
+
+
+@pytest.fixture
+def plan(monkeypatch):
+    """The coach's planner with a stand-in tagger, so no download is needed."""
+    from lab import coach
+
+    monkeypatch.setattr(coach, "tagged", lambda s: [(w, "VBD" if w.endswith("ed") else "NN") for w in s.split()])
+    return coach.plan
+
+
+def test_coach_plan(plan):
+    truth, mine = "Teamwork is important for every kind of success.", "I learned the true value of working hard."
+    plain = "The bus broke down outside Samarkand in the rain."
+    long = [plain] * 6
+    assert plan([[truth] + long], [[2] + [-1] * 6]) == {(0, 0): "cut"}
+    assert plan([[mine] + long], [[2] + [-1] * 6]) == {(0, 0): "ask"}  # about the writer
+    assert plan([[truth, "This is why we trained."] + long], [[2, -1] + [-1] * 6]) == {(0, 0): "ask"}  # next one needs it
+    assert plan([[truth], long], [[2], [-1] * 6]) == {(0, 0): "ask"}  # only sentence in its paragraph
+    assert plan([["Some teammates needed to see a move slowed down."] + long],
+                [[2] + [-1] * 6]) == {(0, 0): "ask"}  # something that happened
+    assert plan([["It was fine."] + long], [[2] + [-1] * 6]) == {}  # too short to judge
+
+
+def test_coach_checks_the_next_sentence_before_cutting(plan):
+    truth, lean = "Teamwork is important for every kind of success.", "It makes every single person stronger and better."
+    rest = ["The bus broke down outside Samarkand in the rain."] * 9
+    got = plan([[truth, lean] + rest], [[3, 2] + [-1] * 9])
+    assert got[0, 0] == "ask" and got[0, 1] == "cut"
+
+
+def test_coach_apply_and_questions():
+    from lab.coach import QUESTIONS, apply, question_for
+
+    text = [["One.", "Two."], ["Three."]]
+    assert apply(text, {}) == "One. Two.\n\nThree."
+    assert apply(text, {(0, 1): "New.", (1, 0): ""}) == "One. New."
+    first = question_for("It worked for some and completely lost others.")
+    assert "real person" in first
+    assert question_for("It worked for some and completely lost others.", [first]) != first
+    assert all("?" in q for _, asks in QUESTIONS for q in asks)

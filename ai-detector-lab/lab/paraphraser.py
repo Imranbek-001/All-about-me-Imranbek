@@ -44,14 +44,21 @@ def keeps_facts(old, new):
             and all(n.lower() in old.lower() for n in names(new)))
 
 
+def load_writer(writer=WRITER):
+    from transformers import AutoModelForCausalLM, AutoTokenizer
+
+    folder = str(CACHE / "hf")
+    tok = AutoTokenizer.from_pretrained(writer, cache_dir=folder, padding_side="left")
+    return tok, AutoModelForCausalLM.from_pretrained(
+        writer, cache_dir=folder, dtype=torch.bfloat16 if fast_bf16() else torch.float32).eval()
+
+
 class Paraphraser:
     def __init__(self, writer=WRITER):
-        from transformers import AutoModel, AutoModelForCausalLM, AutoTokenizer
+        from transformers import AutoModel, AutoTokenizer
 
         folder = str(CACHE / "hf")
-        self.tok = AutoTokenizer.from_pretrained(writer, cache_dir=folder, padding_side="left")
-        self.lm = AutoModelForCausalLM.from_pretrained(
-            writer, cache_dir=folder, dtype=torch.bfloat16 if fast_bf16() else torch.float32).eval()
+        self.tok, self.lm = load_writer(writer)
         self.sim_tok = AutoTokenizer.from_pretrained(MEANING, cache_dir=folder)
         self.sim = AutoModel.from_pretrained(MEANING, cache_dir=folder).eval()
         self.meaning = MeaningCheck()

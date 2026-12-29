@@ -87,6 +87,7 @@ def main():
             out = model.generate(**enc, do_sample=True, temperature=0.8, top_p=0.95, max_new_tokens=380)
             for p, o in zip(todo[i:i + 8], out[:, enc["input_ids"].shape[1]:]):
                 text = clean(tok.decode(o, skip_special_tokens=True).split("</think>")[-1])
+                text = re.sub(r"\s*\(\d+ words?\)$", "", text)
                 f.write(json.dumps(dict(prompt=p, model=args.model, text=text, usable=usable(text))) + "\n")
             f.flush()
             print(f"{min(i + 8, len(todo))}/{len(todo)}", flush=True)
