@@ -184,3 +184,16 @@ def test_messy_keeps_the_words_and_light_spots_rewrites():
     assert plain(out) == plain(text)
     assert light(text, "I didn't sleep; it was too hot on the bus. We got home at six.")
     assert not light(text, "Sleep proved impossible in the sweltering vehicle, and dawn had broken by our return.")
+
+
+def test_spot_tips(monkeypatch):
+    from lab import spots
+
+    monkeypatch.setattr(spots, "detail_count", lambda s: 2)
+    why = lambda s: [w for w, _ in spots.tips(s)]
+    assert why("I used my savings to purchase a case.") == ["formal wording"]
+    assert "it announces a lesson" in why("I learned that failing is fine.")
+    assert "it is a perfectly balanced pair" in why("Each test helped me grow, and each mistake taught me something new.")
+    assert "it ends on a trailing '-ing' phrase" in why("We found a cheaper seller, securing the same iPad for less.")
+    assert spots.tips("My dog ate it at the bus stop.") == [
+        ("the overall style, no single habit stands out", spots.SAY_IT)]

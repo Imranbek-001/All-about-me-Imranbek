@@ -1,4 +1,4 @@
-"""python cli.py detect essay.txt     is it AI?
+"""python cli.py detect essay.txt     is it AI, which sentences sound like it, and how to fix them
 python cli.py coach essay.txt      which sentences are generic, what to cut, what to ask yourself
 python cli.py humanize essay.txt   automatic rewrite (experimental, often damages the text)
 
@@ -17,9 +17,16 @@ def show_detection(det, text):
     print(f"  perplexity {r['perplexity']:.1f} | burstiness {r['burstiness']:.2f} | curvature {r['curvature']:.2f}")
     if any(r["tampering"].values()):
         print(f"  Tampering signs: {r['tampering']}")
-    print("\nBy sentence (higher = more AI-like):")
-    for s, p in r["sentences"]:
-        print(f"  {p:.2f}  {s}")
+    if r["words"] < 20 or r["score"] < r["threshold"]:
+        return
+    from lab.spots import find_spots
+
+    print("\nWhat sounds most like AI, strongest first:")
+    for n, spot in enumerate(find_spots(det, text), 1):
+        print(f"\n{n}. {spot.sentence}")
+        for why, fix in spot.tips:
+            print(f"   Why: {why}\n   Fix: {fix}")
+    print("\nThese are pointers, not proof: people write sentences like these too.")
 
 
 def show_rewrite(det, text, small_edits):

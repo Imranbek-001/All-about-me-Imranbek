@@ -21,7 +21,8 @@ from .models import CACHE
 from .signals import sentence_spans
 
 TIDIED = CACHE / "tidied.jsonl"  # other people's texts, so not stored in the repo
-COUNTS = {("train", 0): 240, ("train", 1): 120, ("calib", 0): 48, ("calib", 1): 24, ("test", 0): 80, ("test", 1): 40}
+COUNTS = {("train", 0): 130, ("train", 1): 65, ("calib", 0): 32, ("calib", 1): 16, ("test", 0): 70, ("test", 1): 35}
+BATCH = 16
 TIDY = ("Lightly tidy the text below: fix grammar, spelling and punctuation, and smooth clumsy sentences. "
         "Keep the writer's own words, order and facts wherever you can, and add nothing. "
         "Reply with the tidied text only.\n\nText:\n")
@@ -96,7 +97,7 @@ def main():
     tok, lm = load_writer()
     done = {json.loads(l)["old"] for l in TIDIED.read_text().splitlines()} if TIDIED.exists() else set()
     todo = sorted((r["text"] for r in short_texts(load()) if r["text"] not in done), key=len)
-    todo = [todo[i:i + 8] for i in range(0, len(todo), 8)]
+    todo = [todo[i:i + BATCH] for i in range(0, len(todo), BATCH)]
     random.Random(0).shuffle(todo)
     with TIDIED.open("a") as f:
         for n, part in enumerate(todo, 1):
